@@ -1,0 +1,210 @@
+{% extends 'base.html' %}
+
+{% block title %}Quản lý API Keys - P2P Trading{% endblock %}
+{% block page_title %}Quản lý API Keys{% endblock %}
+
+{% block content %}
+<div class="page-header" style="display: flex; justify-content: space-between; align-items: center;">
+    <div>
+        <h2 class="page-title">API Keys</h2>
+        <p class="page-subtitle">Quản lý các tài khoản kết nối sàn giao dịch</p>
+    </div>
+    <a href="{% url 'accounts:create' %}" class="btn btn-primary">
+        <i class="fas fa-plus"></i> Thêm tài khoản
+    </a>
+</div>
+
+{% if messages %}
+<div class="messages">
+    {% for message in messages %}
+    <div class="alert alert-{{ message.tags }}">{{ message }}</div>
+    {% endfor %}
+</div>
+{% endif %}
+
+<div class="card">
+    {% if accounts %}
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Tên</th>
+                <th>Sàn</th>
+                <th>API Key</th>
+                <th>Trạng thái</th>
+                <th>Ngày tạo</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for account in accounts %}
+            <tr>
+                <td><strong>{{ account.label|default:"Không tên" }}</strong></td>
+                <td>{{ account.platform.name }}</td>
+                <td><code>********</code></td>
+                <td>
+                    {% if account.is_active %}
+                    <span class="badge badge-success">Hoạt động</span>
+                    {% else %}
+                    <span class="badge badge-muted">Tắt</span>
+                    {% endif %}
+                </td>
+                <td>{{ account.created_at|date:"d/m/Y" }}</td>
+                <td class="actions">
+                    <a href="{% url 'accounts:edit' account.pk %}" class="btn-icon" title="Sửa">
+                        <i class="fas fa-edit"></i>
+                    </a>
+                    <a href="{% url 'accounts:delete' account.pk %}" class="btn-icon btn-danger" title="Xóa">
+                        <i class="fas fa-trash"></i>
+                    </a>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <p style="color: #6b7280; text-align: center; padding: 2rem;">
+        Chưa có tài khoản nào. <a href="{% url 'accounts:create' %}">Thêm tài khoản mới</a>
+    </p>
+    {% endif %}
+</div>
+
+<!-- System Config Form -->
+<div class="card" style="margin-top: 2rem;">
+    <h3 style="margin-bottom: 1rem; font-size: 1rem;">Cấu hình hệ thống (Giao dịch tự động)</h3>
+    <form method="post" action="{% url 'accounts:list' %}">
+        {% csrf_token %}
+        <input type="hidden" name="save_config" value="1">
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; align-items:flex-end;">
+            <div class="form-group">
+                <label style="display:block; margin-bottom:0.5rem; font-weight:500;">{{
+                    config_form.url_transaction.label }}</label>
+                <input type="text" name="{{ config_form.url_transaction.name }}"
+                    value="{{ config_form.url_transaction.value|default:'' }}" class="form-input"
+                    placeholder="{{ config_form.url_transaction.field.widget.attrs.placeholder }}"
+                    style="width: 100%; padding: 0.625rem; border:1px solid #d1d5db; border-radius:0.375rem;">
+            </div>
+
+            <div class="form-group">
+                <label style="display:block; margin-bottom:0.5rem; font-weight:500;">{{ config_form.prefix_content.label
+                    }}</label>
+                <div style="display: flex; gap: 0.5rem;">
+                    <input type="text" name="{{ config_form.prefix_content.name }}"
+                        value="{{ config_form.prefix_content.value|default:'' }}" class="form-input"
+                        placeholder="{{ config_form.prefix_content.field.widget.attrs.placeholder }}"
+                        style="width: 100%; padding: 0.625rem; border:1px solid #d1d5db; border-radius:0.375rem;">
+
+                    <button type="submit" class="btn btn-primary" style="white-space: nowrap;">
+                        <i class="fas fa-save"></i> Lưu cấu hình
+                    </button>
+                </div>
+            </div>
+        </div>
+        {% if config_form.prefix_content.help_text %}
+        <small style="display:block; margin-top:0.5rem; color:#6b7280;">{{ config_form.prefix_content.help_text
+            }}</small>
+        {% endif %}
+    </form>
+</div>
+
+<style>
+    .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.625rem 1rem;
+        border-radius: 0.375rem;
+        font-size: 0.875rem;
+        font-weight: 500;
+        text-decoration: none;
+        cursor: pointer;
+        border: none;
+    }
+
+    .btn-primary {
+        background: #1a1a1a;
+        color: #fff;
+    }
+
+    .btn-primary:hover {
+        background: #333;
+    }
+
+    .table {
+        width: 100%;
+        border-collapse: collapse;
+    }
+
+    .table th,
+    .table td {
+        padding: 0.75rem;
+        text-align: left;
+        border-bottom: 1px solid #e5e7eb;
+    }
+
+    .table th {
+        font-size: 0.75rem;
+        text-transform: uppercase;
+        color: #6b7280;
+        font-weight: 500;
+    }
+
+    .badge {
+        display: inline-block;
+        padding: 0.25rem 0.5rem;
+        border-radius: 0.25rem;
+        font-size: 0.75rem;
+        font-weight: 500;
+    }
+
+    .badge-success {
+        background: #dcfce7;
+        color: #166534;
+    }
+
+    .badge-muted {
+        background: #f3f4f6;
+        color: #6b7280;
+    }
+
+    .actions {
+        display: flex;
+        gap: 0.5rem;
+    }
+
+    .btn-icon {
+        padding: 0.5rem;
+        color: #6b7280;
+        border-radius: 0.25rem;
+    }
+
+    .btn-icon:hover {
+        background: #f3f4f6;
+        color: #1a1a1a;
+    }
+
+    .btn-icon.btn-danger:hover {
+        background: #fef2f2;
+        color: #dc2626;
+    }
+
+    code {
+        background: #f3f4f6;
+        padding: 0.125rem 0.375rem;
+        border-radius: 0.25rem;
+        font-size: 0.8125rem;
+    }
+
+    .alert {
+        padding: 0.75rem 1rem;
+        border-radius: 0.375rem;
+        margin-bottom: 1rem;
+        font-size: 0.875rem;
+    }
+
+    .alert-success {
+        background: #dcfce7;
+        color: #166534;
+    }
+</style>
+{% endblock %}

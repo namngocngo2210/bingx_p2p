@@ -1,0 +1,51 @@
+{% extends 'base.html' %}
+
+{% block title %}Xóa tài khoản - P2P Trading{% endblock %}
+{% block page_title %}Xóa tài khoản{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width: 400px;">
+    <h3 style="margin-bottom: 1rem;">Xác nhận xóa</h3>
+    <p style="color: #6b7280; margin-bottom: 1.5rem;">
+        Bạn có chắc muốn xóa tài khoản <strong>{{ account.label|default:"Không tên" }}</strong> ({{
+        account.platform.name }})?
+    </p>
+    <form method="post">
+        {% csrf_token %}
+        <div style="display: flex; gap: 0.75rem;">
+            <button type="submit" class="btn btn-danger">Xóa</button>
+            <a href="{% url 'accounts:list' %}" class="btn btn-secondary">Hủy</a>
+        </div>
+    </form>
+</div>
+
+<style>
+    .btn {
+        padding: 0.625rem 1.25rem;
+        border-radius: 0.375rem;
+        font-size: 0.875rem;
+        font-weight: 500;
+        text-decoration: none;
+        cursor: pointer;
+        border: none;
+    }
+
+    .btn-danger {
+        background: #dc2626;
+        color: #fff;
+    }
+
+    .btn-danger:hover {
+        background: #b91c1c;
+    }
+
+    .btn-secondary {
+        background: #f3f4f6;
+        color: #374151;
+    }
+
+    .btn-secondary:hover {
+        background: #e5e7eb;
+    }
+</style>
+{% endblock %}
