@@ -214,8 +214,11 @@ class Command(BaseCommand):
         
         self.stdout.write(f'Tìm thấy {len(order_transactions_map)} mã lệnh trong transactions')
         
-        # Lấy sell orders có status=1 (trade_type=2 là sell)
-        sell_orders = Order.objects.filter(trade_type=2, status=1).select_related('account')
+        # Lấy sell orders có status=4 (đã thanh toán, trade_type=2 là sell)
+        sell_orders = Order.objects.filter(trade_type=2, status=4).select_related('account')
+        sell_orders_list = list(sell_orders)
+        
+        self.stdout.write(f'Số sell orders có status=4: {len(sell_orders_list)}')
         
         matched_orders = []
         skipped_orders = []
@@ -236,8 +239,8 @@ class Command(BaseCommand):
             
             if total_txn_amount >= order_amount:
                 # Đủ tiền -> thêm vào queue pending_releases
-                # Kiểm tra đã có pending chưa để tránh duplicate
-                existing_pending = PendingRelease.objects.filter(order=order, is_processed=False).exists()
+                # Kiểm tra đã có pending cho order này chưa (đã xử lý hoặc chưa)
+                existing_pending = PendingRelease.objects.filter(order=order).exists()
                 if not existing_pending:
                     pending = PendingRelease.objects.create(order=order, delay=60)
                     matched_orders.append(order)
