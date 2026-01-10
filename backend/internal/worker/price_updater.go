@@ -90,6 +90,20 @@ func (w *PriceUpdater) processOnce() error {
 		log.Printf("[LỖI] Không lấy được ads BingX BÁN: %v", err)
 	}
 
+	// Filter và log giá BingX top 1
+	filteredBuyAds := w.filterAds(marketBuyAds, float64(w.cfg.MinMaxAmount))
+	filteredSellAds := w.filterAds(marketSellAds, float64(w.cfg.MinMaxAmount))
+
+	var bingxBuyTop, bingxSellTop float64
+	if len(filteredBuyAds) > 0 {
+		bingxBuyTop = filteredBuyAds[0].Price
+	}
+	if len(filteredSellAds) > 0 {
+		bingxSellTop = filteredSellAds[0].Price
+	}
+	log.Printf("[INFO] BingX Market Top1: MUA=%.0f (%d ads), BÁN=%.0f (%d ads)",
+		bingxBuyTop, len(filteredBuyAds), bingxSellTop, len(filteredSellAds))
+
 	// 4. Nhóm ads theo account
 	adsByAccount := make(map[int64][]models.Advertisement)
 	for _, ad := range myAds {
