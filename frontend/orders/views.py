@@ -16,6 +16,7 @@ def order_list(request):
     # Lấy account được chọn (mặc định là tất cả)
     selected_account_id = request.GET.get('account', '')
     selected_status = request.GET.get('status', '')
+    search_query = request.GET.get('search', '').strip()
     
     # Thêm is_selected cho template
     for acc in accounts:
@@ -38,6 +39,10 @@ def order_list(request):
     # Filter theo status
     if selected_status:
         orders = orders.filter(status=selected_status)
+    
+    # Search theo mã lệnh
+    if search_query:
+        orders = orders.filter(exchange_order_id__icontains=search_query)
     
     # Sort by created_at_exchange descending
     orders = orders.order_by('-created_at_exchange', '-id')

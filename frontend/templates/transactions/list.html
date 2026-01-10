@@ -10,7 +10,7 @@
     <p class="page-subtitle">Tổng: {{ page_obj.paginator.count }} giao dịch ngân hàng</p>
 </div>
 
-<div class="filters card" style="margin-bottom: 1rem; display: flex; gap: 1rem; align-items: center;">
+<div class="filters card" style="margin-bottom: 1rem; display: flex; gap: 1rem; align-items: center; flex-wrap: wrap;">
     <div class="filter-group">
         <label>Loại:</label>
         <select id="typeFilter" class="form-input" style="width: auto;" onchange="applyFilter()">
@@ -18,6 +18,13 @@
             <option value="IN" {% if selected_type == 'IN' %}selected{% endif %}>Tiền vào</option>
             <option value="OUT" {% if selected_type == 'OUT' %}selected{% endif %}>Tiền ra</option>
         </select>
+    </div>
+    <div class="filter-group">
+        <label>Tìm kiếm:</label>
+        <input type="text" id="searchInput" class="form-input" style="width: 250px;" placeholder="Nhập ID hoặc nội dung..." value="{{ search_query|default:'' }}">
+        <button type="button" onclick="applyFilter()" class="btn-search" style="padding: 0.5rem 0.75rem; background: #1a1a1a; color: #fff; border: none; border-radius: 0.375rem; cursor: pointer;">
+            <i class="fas fa-search"></i>
+        </button>
     </div>
 </div>
 
@@ -37,7 +44,7 @@
             <tr>
                 <td><code>{{ txn.transaction_id }}</code></td>
                 <td class="{% if txn.transaction_type == 'IN' %}text-success{% else %}text-danger{% endif %}">
-                    <strong>{% if txn.transaction_type == 'IN' %}+{{ txn.amount|intcomma }}{% else %}-{{ txn.amount|intcomma }}{% endif %}</strong>
+                    <strong>{% if txn.transaction_type == 'IN' %}+{{ txn.amount|floatformat:0|intcomma }}{% else %}-{{ txn.amount|floatformat:0|intcomma }}{% endif %}</strong>
                 </td>
                 <td>
                     {% if txn.transaction_type == 'IN' %}
@@ -73,8 +80,10 @@
 <script>
 function applyFilter() {
     const type = document.getElementById('typeFilter').value;
+    const search = document.getElementById('searchInput').value.trim();
     const params = new URLSearchParams();
     if (type) params.set('type', type);
+    if (search) params.set('search', search);
     window.location.href = '{% url "transactions:list" %}?' + params.toString();
 }
 </script>

@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% load humanize %}
+{% load humanize l10n %}
 
 {% block title %}Quản lý lệnh - P2P Trading{% endblock %}
 {% block page_title %}Quản lý lệnh{% endblock %}
@@ -34,6 +34,13 @@
             {% endfor %}
         </select>
     </div>
+    <div class="filter-group">
+        <label>Tìm mã lệnh:</label>
+        <input type="text" id="searchInput" class="form-input" style="width: 200px;" placeholder="Nhập mã lệnh..." value="{{ request.GET.search|default:'' }}">
+        <button type="button" onclick="applyFilters()" class="btn btn-sm" style="padding: 0.5rem 0.75rem; background: #1a1a1a; color: #fff; border: none; border-radius: 0.375rem; cursor: pointer;">
+            <i class="fas fa-search"></i>
+        </button>
+    </div>
     <div class="filter-group" style="margin-left: auto;">
         <span id="lastUpdate" style="color: #6b7280; font-size: 0.875rem;"></span>
         <label style="margin-left: 1rem;">
@@ -61,7 +68,7 @@
         <tbody id="ordersBody">
             {% for order in orders %}
             <tr>
-                <td><code>{{ order.exchange_order_id }}</code></td>
+                <td><code>{{ order.exchange_order_id|unlocalize }}</code></td>
                 <td>{{ order.account.label|default:"Không tên" }}</td>
                 <td>
                     <span class="badge badge-{% if order.trade_type == 1 %}success{% else %}info{% endif %}">
@@ -194,6 +201,66 @@
 </style>
 
 <script>
+    // -------- Bank Mapping for VietQR --------
+    const BANK_MAP = {
+        'Techcombank': { standardName: 'TCB', keywords: ['techcombank', 'techcombanh', 'tcb', 'techcom', 'teckcombank', 'techombank', 'tecombank', 'kỹ thương'] },
+        'ACB': { standardName: 'ACB', keywords: ['acb', 'acbbank', 'a c b', 'á châu', 'acb bank'] },
+        'Sacombank': { standardName: 'STB', keywords: ['sacombank', 'sacom'] },
+        'BIDV': { standardName: 'BIDV', keywords: ['bidv', 'đầu tư'] },
+        'Vietcombank': { standardName: 'VCB', keywords: ['vietcombank', 'vcb', 'vietcombanhk', 'ngoại thương việt nam', 'vietcom bank'] },
+        'VietinBank': { standardName: 'CTG', keywords: ['vietinbank', 'viettinbank', 'vietin', 'công thương', 'viettin bank', 'vietınbank'] },
+        'MBBank': { standardName: 'MB', keywords: ['mbbank', 'mb', 'mbank', 'ngân hàng quân đội', 'mbbak', 'mbb', 'mb bank'] },
+        'SeaBank': { standardName: 'SEAB', keywords: ['sea', 'seabank', 'sea bank'] },
+        'VPBank': { standardName: 'VPB', keywords: ['vpbank', 'vp bank', 'việt nam thịnh vượng', 'vpb'] },
+        'TPBank': { standardName: 'TPB', keywords: ['tpbank', 'tp', 'tiên phong', 'tienphong bank'] },
+        'LPBank': { standardName: 'LPB', keywords: ['lộc phát', 'lpbank', 'lp bank'] },
+        'Agribank': { standardName: 'VBA', keywords: ['agribank', 'agri'] },
+        'VIB': { standardName: 'VIB', keywords: ['vib', 'quốc tế'] },
+        'OCB': { standardName: 'OCB', keywords: ['ocb', 'phương đông'] },
+        'HDBank': { standardName: 'HDB', keywords: ['hdbank', 'hd bank'] },
+        'VCCB': { standardName: 'VCCB', keywords: ['bản việt bank', 'bản việt', 'bvbank'] },
+        'Woori': { standardName: 'WVN', keywords: ['wooribank', 'woori'] },
+        'SCB': { standardName: 'SCB', keywords: ['scb'] },
+        'SHB': { standardName: 'SHB', keywords: ['shb', 'shb bank'] },
+        'Eximbank': { standardName: 'EIB', keywords: ['eximbank', 'exim', 'ngân hàng tmcp eximbank'] },
+        'MSB': { standardName: 'MSB', keywords: ['msb', 'hàng hải', 'msb new'] },
+        'Timo': { standardName: 'TIMO', keywords: ['timo', 'timobank', 'timo bank', 'bvbank timo'] },
+        'BAB': { standardName: 'BAB', keywords: ['bắc á', 'bắc á bank'] },
+        'VIETABANK': { standardName: 'VAB', keywords: ['vietabank'] },
+        'NAB': { standardName: 'NAB', keywords: ['nam á bank', 'nam á'] },
+        'VietBank': { standardName: 'VBB', keywords: ['vietbank', 'việtbank'] },
+        'SHBVN': { standardName: 'SHBVN', keywords: ['shinhan', 'shinhanbank'] },
+        'NCB': { standardName: 'NCB', keywords: ['ncb', 'ncb bank'] },
+        'Vikki': { standardName: 'VCCB', keywords: ['viki', 'vikibank', 'vikki'] },
+        'PVCombank': { standardName: 'PVCB', keywords: ['pv', 'pvcombank'] },
+        'KLB': { standardName: 'KLB', keywords: ['klbank', 'kienlongbank', 'kiên long bank'] },
+        'MBV': { standardName: 'MBV', keywords: ['mbv', 'mbv bank'] },
+        'HSBC': { standardName: 'HSBC', keywords: ['hsbc'] },
+        'ABB': { standardName: 'ABB', keywords: ['abbank', 'an bình'] },
+        'PGBank': { standardName: 'PGB', keywords: ['pg bank', 'pgbank'] },
+        'Cake': { standardName: 'CAKE', keywords: ['cake', 'cakebank'] }
+    };
+
+    function getBankCode(bankName) {
+        if (!bankName) return '';
+        const lowerName = bankName.toLowerCase().trim();
+        
+        for (const [key, value] of Object.entries(BANK_MAP)) {
+            // Check exact match with key
+            if (lowerName === key.toLowerCase()) {
+                return value.standardName;
+            }
+            // Check keywords
+            for (const keyword of value.keywords) {
+                if (lowerName.includes(keyword.toLowerCase())) {
+                    return value.standardName;
+                }
+            }
+        }
+        // Fallback: return original if not found
+        return bankName;
+    }
+
     const accountFilter = document.getElementById('accountFilter');
     const statusFilter = document.getElementById('statusFilter');
     const autoRefreshCheckbox = document.getElementById('autoRefresh');
@@ -203,9 +270,11 @@
     function applyFilters() {
         const account = accountFilter.value;
         const status = statusFilter.value;
+        const search = document.getElementById('searchInput').value.trim();
         const params = new URLSearchParams();
         if (account) params.set('account', account);
         if (status) params.set('status', status);
+        if (search) params.set('search', search);
         window.location.href = '{% url "orders:list" %}?' + params.toString();
     }
 
@@ -305,7 +374,8 @@
 
                     // Generate QR for Merchant to pay User (Buy Order)
                     if (paymentInfo.bankCode && paymentInfo.accountNo) {
-                        qrUrl = `https://img.vietqr.io/image/${encodeURIComponent(paymentInfo.bankCode)}-${paymentInfo.accountNo}-print.png?amount=${parseInt(o.amount)}&addInfo=${encodeURIComponent(memo)}&accountName=${encodeURIComponent(paymentInfo.accountName || '')}`;
+                        const standardBankCode = getBankCode(paymentInfo.bankCode);
+                        qrUrl = `https://img.vietqr.io/image/${encodeURIComponent(standardBankCode)}-${paymentInfo.accountNo}-compact.png?amount=${parseInt(o.amount)}&addInfo=${encodeURIComponent(memo)}&accountName=${encodeURIComponent(paymentInfo.accountName || '')}`;
                     }
                 }
 
@@ -571,7 +641,7 @@
     }
 
     .qr-section img {
-        max-width: 180px;
+        max-width: 280px;
         border-radius: 0.5rem;
     }
 

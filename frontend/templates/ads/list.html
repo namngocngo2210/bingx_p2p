@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% load humanize %}
+{% load humanize l10n %}
 
 {% block title %}Quản lý quảng cáo | P2P Trading CMS{% endblock %}
 {% block page_title %}Quản lý quảng cáo{% endblock %}
@@ -77,6 +77,12 @@
                 {% endfor %}
             </select>
         </form>
+        <div style="display: flex; gap: 10px; align-items: center;">
+            <input type="text" id="searchInput" class="form-input" style="padding: 8px; border-radius: 4px; border: 1px solid #ddd; width: 200px;" placeholder="Tìm mã QC..." value="{{ search_query|default:'' }}">
+            <button type="button" onclick="applySearch()" style="background: #1a1a1a; color: white; padding: 8px 12px; border-radius: 4px; border: none; cursor: pointer;">
+                <i class="fas fa-search"></i>
+            </button>
+        </div>
         <a href="#" onclick="openModal(); return false;"
             style="background: #2563eb; color: white; padding: 8px 16px; border-radius: 4px; text-decoration: none; display: flex; align-items: center; gap: 8px; font-weight: 500;">
             <i class="fas fa-plus"></i> Thêm quảng cáo
@@ -101,7 +107,7 @@
             <tbody>
                 {% for ad in ads %}
                 <tr style="border-bottom: 1px solid #eee;">
-                    <td style="padding: 12px; text-align: center;">{{ ad.advert_no }}</td>
+                    <td style="padding: 12px; text-align: center;">{{ ad.advert_no|unlocalize }}</td>
                     <td style="padding: 12px; text-align: center;">
                         <span class="badge"
                             style="background: #f3f4f6; color: #374151; padding: 4px 8px; border-radius: 4px; font-size: 0.85em;">
@@ -235,6 +241,16 @@
     }
     function closeModal() {
         document.getElementById('createAdModal').style.display = 'none';
+    }
+    
+    function applySearch() {
+        const search = document.getElementById('searchInput').value.trim();
+        const accountSelect = document.querySelector('select[name="account"]');
+        const account = accountSelect ? accountSelect.value : '';
+        const params = new URLSearchParams();
+        if (account) params.set('account', account);
+        if (search) params.set('search', search);
+        window.location.href = '{% url "ads:list" %}?' + params.toString();
     }
 
     // Close when click outside

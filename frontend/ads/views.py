@@ -101,14 +101,21 @@ class AdsListView(LoginRequiredMixin, ListView):
     def get_queryset(self):
         queryset = super().get_queryset().select_related('account')
         account_id = self.request.GET.get('account')
+        search_query = self.request.GET.get('search', '').strip()
+        
         if account_id:
             queryset = queryset.filter(account_id=account_id)
+        
+        if search_query:
+            queryset = queryset.filter(advert_no__icontains=search_query)
+        
         return queryset.order_by('-id')
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context['accounts'] = Account.objects.filter(user=self.request.user)
         context['selected_account'] = self.request.GET.get('account')
+        context['search_query'] = self.request.GET.get('search', '')
         context['form'] = AdvertisementForm()
         return context
 

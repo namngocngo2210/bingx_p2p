@@ -1,6 +1,7 @@
 from django.shortcuts import render
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
+from django.db.models import Q
 from .models import Transaction
 
 
@@ -14,6 +15,13 @@ def transaction_list(request):
     if selected_type in ['IN', 'OUT']:
         transactions = transactions.filter(transaction_type=selected_type)
     
+    # Search theo ID hoặc nội dung
+    search_query = request.GET.get('search', '').strip()
+    if search_query:
+        transactions = transactions.filter(
+            Q(transaction_id__icontains=search_query) | Q(content__icontains=search_query)
+        )
+    
     # Phân trang
     paginator = Paginator(transactions, 20)
     page_number = request.GET.get('page')
@@ -23,5 +31,7 @@ def transaction_list(request):
         'page_obj': page_obj,
         'transactions': page_obj,
         'selected_type': selected_type,
+        'search_query': search_query,
     }
     return render(request, 'transactions/list.html', context)
+
