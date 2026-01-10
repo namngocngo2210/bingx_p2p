@@ -2,7 +2,7 @@ package models
 
 type Advertisement struct {
 	ID                int64   `json:"id"`
-	AdvertNo          int64   `json:"advert_no"`
+	AdvertNo          string  `json:"advert_no"`
 	AccountID         int64   `json:"account_id"`
 	TradeType         int     `json:"trade_type"` // 1=BUY, 2=SELL
 	Price             float64 `json:"price"`

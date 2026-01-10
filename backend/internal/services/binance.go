@@ -22,12 +22,14 @@ func NewBinanceService() *BinanceService {
 }
 
 type binanceRequest struct {
-	Asset     string   `json:"asset"`
-	Fiat      string   `json:"fiat"`
-	TradeType string   `json:"tradeType"` // "BUY" or "SELL"
-	Page      int      `json:"page"`
-	Rows      int      `json:"rows"`
-	PayTypes  []string `json:"payTypes,omitempty"`
+	Asset         string   `json:"asset"`
+	Fiat          string   `json:"fiat"`
+	TradeType     string   `json:"tradeType"` // "BUY" or "SELL"
+	Page          int      `json:"page"`
+	Rows          int      `json:"rows"`
+	PayTypes      []string `json:"payTypes,omitempty"`
+	PublisherType string   `json:"publisherType,omitempty"` // "merchant" or null
+	TransAmount   string   `json:"transAmount,omitempty"`   // Filter by amount
 }
 
 type binanceAdvert struct {
@@ -54,11 +56,13 @@ func (s *BinanceService) GetTopAds(tradeType string, rows int) ([]models.MarketA
 	url := "https://p2p.binance.com/bapi/c2c/v2/friendly/c2c/adv/search"
 
 	reqBody := binanceRequest{
-		Asset:     "USDT",
-		Fiat:      "VND",
-		TradeType: tradeType,
-		Page:      1,
-		Rows:      rows,
+		Asset:         "USDT",
+		Fiat:          "VND",
+		TradeType:     tradeType,
+		Page:          1,
+		Rows:          rows,
+		PublisherType: "merchant", // Filter only merchant
+		TransAmount:   "10000000", // Filter amount >= 10,000,000
 	}
 
 	jsonBody, err := json.Marshal(reqBody)

@@ -5,6 +5,61 @@
 {% block page_title %}Quản lý quảng cáo{% endblock %}
 
 {% block content %}
+<style>
+    /* Toggle Switch CSS */
+    .switch {
+        position: relative;
+        display: inline-block;
+        width: 50px;
+        height: 24px;
+    }
+
+    .switch input {
+        opacity: 0;
+        width: 0;
+        height: 0;
+    }
+
+    .slider {
+        position: absolute;
+        cursor: pointer;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background-color: #ccc;
+        -webkit-transition: .4s;
+        transition: .4s;
+        border-radius: 24px;
+    }
+
+    .slider:before {
+        position: absolute;
+        content: "";
+        height: 18px;
+        width: 18px;
+        left: 3px;
+        bottom: 3px;
+        background-color: white;
+        -webkit-transition: .4s;
+        transition: .4s;
+        border-radius: 50%;
+    }
+
+    input:checked+.slider {
+        background-color: #10b981;
+    }
+
+    input:focus+.slider {
+        box-shadow: 0 0 1px #10b981;
+    }
+
+    input:checked+.slider:before {
+        -webkit-transform: translateX(26px);
+        -ms-transform: translateX(26px);
+        transform: translateX(26px);
+    }
+</style>
 <div class="card">
     <!-- Filter -->
     <div class="filter-section"
@@ -32,58 +87,66 @@
     <div class="table-responsive">
         <table class="table" style="width: 100%; border-collapse: collapse;">
             <thead>
-                <tr style="text-align: left; border-bottom: 2px solid #eee;">
-                    <th style="padding: 12px;">Mã QC</th>
-                    <th style="padding: 12px;">Tài khoản</th>
-                    <th style="padding: 12px;">Loại</th>
-                    <th style="padding: 12px; text-align: right;">Giá</th>
-                    <th style="padding: 12px; text-align: right;">Step</th>
-                    <th style="padding: 12px; text-align: right;">Số lượng</th>
-                    <th style="padding: 12px;">Trạng thái</th>
+                <tr style="text-align: center; border-bottom: 2px solid #eee;">
+                    <th style="padding: 12px; text-align: center;">Mã QC</th>
+                    <th style="padding: 12px; text-align: center;">Tài khoản</th>
+                    <th style="padding: 12px; text-align: center;">Loại</th>
+                    <th style="padding: 12px; text-align: center;">Giá</th>
+                    <th style="padding: 12px; text-align: center;">Step</th>
+
+                    <th style="padding: 12px; text-align: center;">Trạng thái</th>
+                    <th style="padding: 12px; text-align: center;">Hành động</th>
                 </tr>
             </thead>
             <tbody>
                 {% for ad in ads %}
                 <tr style="border-bottom: 1px solid #eee;">
-                    <td style="padding: 12px;">{{ ad.advert_no }}</td>
-                    <td style="padding: 12px;">
+                    <td style="padding: 12px; text-align: center;">{{ ad.advert_no }}</td>
+                    <td style="padding: 12px; text-align: center;">
                         <span class="badge"
                             style="background: #f3f4f6; color: #374151; padding: 4px 8px; border-radius: 4px; font-size: 0.85em;">
                             {{ ad.account.label }}
                         </span>
                     </td>
-                    <td style="padding: 12px;">
-                        {% if ad.trade_type == 1 %}
-                        <span style="color: #10b981; font-weight: 600;">MUA</span>
-                        {% else %}
-                        <span style="color: #ef4444; font-weight: 600;">BÁN</span>
-                        {% endif %}
-                    </td>
-                    <td style="padding: 12px; text-align: right; font-weight: 600;">
-                        {{ ad.price|intcomma }} VND
-                    </td>
-                    <td style="padding: 12px; text-align: right; color: #6b7280;">
-                        <div style="display: flex; align-items: center; justify-content: flex-end; gap: 5px;">
-                            <input type="number" step="1" class="step-input" data-id="{{ ad.id }}"
-                                value="{{ ad.price_step|stringformat:'.0f' }}"
-                                style="width: 80px; text-align: right; padding: 4px; border: 1px solid #ddd; border-radius: 4px;">
+                    <td style="padding: 12px; text-align: center;">
+                        <div style="display: flex; align-items: center; justify-content: center; gap: 5px;">
+                            <select class="trade-type-select form-select" data-id="{{ ad.id }}"
+                                style="padding: 4px; border: 1px solid #ddd; border-radius: 4px; font-weight: 600; font-size: 0.9em; {% if ad.trade_type == 1 %}color: #10b981; border-color: #10b981;{% else %}color: #ef4444; border-color: #ef4444;{% endif %}">
+                                <option value="1" {% if ad.trade_type == 1 %}selected{% endif %} style="color: #10b981; font-weight: 600;">MUA</option>
+                                <option value="2" {% if ad.trade_type == 2 %}selected{% endif %} style="color: #ef4444; font-weight: 600;">BÁN</option>
+                            </select>
                             <span class="status-icon"></span>
                         </div>
                     </td>
-                    <td style="padding: 12px; text-align: right;">
-                        {{ ad.transaction_amount|intcomma }} USDT
+                    <td style="padding: 12px; text-align: center; font-weight: 600;">
+                        {{ ad.price|intcomma }} VND
                     </td>
-                    <td style="padding: 12px;">
-                        {% if ad.status == 1 %}
-                        <span style="color: #10b981;">● Đang chạy</span>
-                        {% else %}
-                        <span style="color: #9ca3af;">● Dừng</span>
-                        {% endif %}
+                    <td style="padding: 12px; text-align: center; color: #6b7280;">
+                        <div style="display: flex; align-items: center; justify-content: center; gap: 5px;">
+                            <input type="number" step="1" class="step-input" data-id="{{ ad.id }}"
+                                value="{{ ad.price_step|stringformat:'.0f' }}"
+                                style="width: 80px; text-align: center; padding: 4px; border: 1px solid #ddd; border-radius: 4px;">
+                            <span class="status-icon"></span>
+                        </div>
+                    </td>
+
+                    <td style="padding: 12px; display: flex; align-items: center; justify-content: center;">
+                        <label class="switch">
+                            <input type="checkbox" class="status-toggle-checkbox" data-id="{{ ad.id }}" {% if ad.status == 1 %}checked{% endif %}>
+                            <span class="slider"></span>
+                        </label>
+                    </td>
+                    <td style="padding: 12px; text-align: center;">
+                        <button onclick="deleteAd({{ ad.id }})"
+                            style="background: #fee2e2; color: #b91c1c; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer;"
+                            title="Xóa quảng cáo">
+                            <i class="fas fa-trash"></i>
+                        </button>
                     </td>
                 </tr>
                 {% empty %}
                 <tr>
-                    <td colspan="7" style="padding: 24px; text-align: center; color: #6b7280;">
+                    <td colspan="8" style="padding: 24px; text-align: center; color: #6b7280;">
                         Không tìm thấy quảng cáo nào.
                     </td>
                 </tr>
@@ -153,6 +216,18 @@
     </div>
 </div>
 
+<!-- Modal Delete Confirmation -->
+<div id="deleteAdModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1001;">
+    <div style="background: white; width: 400px; max-width: 90%; margin: 100px auto; padding: 24px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+        <h3 style="margin-top: 0; color: #ef4444; margin-bottom: 15px;">Xác nhận xóa</h3>
+        <p style="color: #4b5563; margin-bottom: 25px;">Bạn có chắc chắn muốn xóa quảng cáo này? Hành động này không thể hoàn tác.</p>
+        <div style="display: flex; justify-content: flex-end; gap: 10px;">
+            <button onclick="closeDeleteModal()" style="padding: 8px 16px; background: #f3f4f6; color: #374151; border: 1px solid #d1d5db; border-radius: 4px; cursor: pointer; font-weight: 500;">Hủy</button>
+            <button id="confirmDeleteBtn" onclick="executeDelete()" style="padding: 8px 16px; background: #dc2626; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: 500;">Xóa</button>
+        </div>
+    </div>
+</div>
+
 {% block extra_js %}
 <script>
     function openModal() {
@@ -164,15 +239,25 @@
 
     // Close when click outside
     window.onclick = function (event) {
-        const modal = document.getElementById('createAdModal');
-        if (event.target == modal) {
+        const createModal = document.getElementById('createAdModal');
+        const deleteModal = document.getElementById('deleteAdModal');
+        if (event.target == createModal) {
             closeModal();
+        }
+        if (event.target == deleteModal) {
+            closeDeleteModal();
         }
     }
 
     // Handle Create Form Submit
+    let isSubmitting = false;
     document.getElementById('createAdForm').addEventListener('submit', async function (e) {
         e.preventDefault();
+        e.stopImmediatePropagation();
+
+        if (isSubmitting) return;
+        isSubmitting = true;
+
         const btn = document.getElementById('submitBtn');
         const originalText = btn.innerHTML;
         btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Đang xử lý...';
@@ -209,11 +294,18 @@
                 }
                 errDiv.innerHTML = msg;
                 errDiv.style.display = 'block';
+
+                // Re-enable button if error
+                isSubmitting = false;
+                btn.innerHTML = originalText;
+                btn.disabled = false;
             }
         } catch (error) {
             console.error(error);
             alert('Có lỗi kết nối xảy ra');
-        } finally {
+
+            // Re-enable button if error
+            isSubmitting = false;
             btn.innerHTML = originalText;
             btn.disabled = false;
         }
@@ -254,6 +346,151 @@
             }
         });
     });
+
+    // Inline Edit Trade Type
+    document.querySelectorAll('.trade-type-select').forEach(select => {
+        select.addEventListener('change', async function () {
+            const adId = this.dataset.id;
+            const newType = parseInt(this.value);
+            const statusSpan = this.nextElementSibling;
+            const self = this;
+
+            statusSpan.innerHTML = '<i class="fas fa-spinner fa-spin" style="color: #6b7280;"></i>';
+            this.disabled = true;
+
+            try {
+                const response = await fetch(`/ads/${adId}/update-trade-type/`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': '{{ csrf_token }}'
+                    },
+                    body: JSON.stringify({ trade_type: newType })
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    statusSpan.innerHTML = '<i class="fas fa-check" style="color: #10b981;"></i>';
+                    setTimeout(() => { statusSpan.innerHTML = ''; }, 2000);
+                    
+                    // Update color style
+                    if (newType === 1) { // MUA
+                        self.style.color = '#10b981';
+                        self.style.borderColor = '#10b981';
+                    } else { // BÁN
+                        self.style.color = '#ef4444';
+                        self.style.borderColor = '#ef4444';
+                    }
+                } else {
+                    statusSpan.innerHTML = '<i class="fas fa-times" style="color: #ef4444;" title="' + result.error + '"></i>';
+                    alert('Lỗi: ' + result.error);
+                }
+            } catch (error) {
+                statusSpan.innerHTML = '<i class="fas fa-times" style="color: #ef4444;"></i>';
+                console.error('Error:', error);
+                alert('Có lỗi xảy ra khi cập nhật');
+            } finally {
+                this.disabled = false;
+            }
+        });
+    });
+
+    // Toggle Status Logic (Checkbox)
+    document.querySelectorAll('.status-toggle-checkbox').forEach(input => {
+        input.addEventListener('change', async function () {
+            const adId = this.dataset.id;
+            const isChecked = this.checked;
+
+            // Disable input while processing
+            this.disabled = true;
+            // Optional: add loading style to slider if needed, but keeping it simple is better
+
+            try {
+                // Determine new status based on checkbox state
+                // If checked -> sending request to toggle. Backend toggles current status.
+                // Wait, backend logic is "toggle". So if we send request, it flips.
+                // It's safer to rely on backend return or send desired status?
+                // Backend: ad.status = 0 if ad.status == 1 else 1.
+                // Frontend: Checkbox just flipped.
+
+                const response = await fetch(`/ads/${adId}/toggle-status/`, {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRFToken': '{{ csrf_token }}',
+                        'Content-Type': 'application/json'
+                    }
+                });
+                const data = await response.json();
+
+                if (data.success) {
+                    // Update dataset if needed, or just leave it since checkbox is already updated visually
+                    // Verify if backend status matches checkbox status
+                    const newStatus = data.new_status; // 1 or 0
+                    if ((newStatus === 1 && !isChecked) || (newStatus === 0 && isChecked)) {
+                        // Sync mismatch (rare)
+                        this.checked = (newStatus === 1);
+                    }
+                } else {
+                    alert('Lỗi: ' + (data.error || 'Unknown'));
+                    this.checked = !isChecked; // Revert
+                }
+            } catch (error) {
+                console.error(error);
+                alert('Lỗi kết nối');
+                this.checked = !isChecked; // Revert
+            } finally {
+                this.disabled = false;
+            }
+        });
+    });
+
+    // Delete Ad Logic with Modal
+    let deleteId = null;
+
+    function deleteAd(id) {
+        deleteId = id;
+        document.getElementById('deleteAdModal').style.display = 'block';
+    }
+
+    function closeDeleteModal() {
+        deleteId = null;
+        document.getElementById('deleteAdModal').style.display = 'none';
+    }
+
+    async function executeDelete() {
+        if (!deleteId) return;
+        
+        const btn = document.getElementById('confirmDeleteBtn');
+        const originalText = btn.innerHTML;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Đang xóa...';
+        btn.disabled = true;
+
+        try {
+            const response = await fetch(`/ads/${deleteId}/delete/`, {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': '{{ csrf_token }}',
+                    'Content-Type': 'application/json'
+                }
+            });
+            const data = await response.json();
+            
+            if (data.success) {
+                window.location.reload();
+            } else {
+                alert('Lỗi: ' + (data.error || 'Unknown'));
+                closeDeleteModal();
+            }
+        } catch (error) {
+            console.error(error);
+            alert('Lỗi kết nối');
+            closeDeleteModal();
+        } finally {
+            btn.innerHTML = originalText;
+            btn.disabled = false;
+        }
+    }
 </script>
 {% endblock %}
 {% endblock %}

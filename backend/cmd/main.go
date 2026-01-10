@@ -4,6 +4,7 @@ import (
 	"flag"
 	"log"
 
+	"github.com/joho/godotenv"
 	"github.com/namnn/p2p-backend/config"
 	"github.com/namnn/p2p-backend/internal/services"
 	"github.com/namnn/p2p-backend/internal/worker"
@@ -12,6 +13,11 @@ import (
 func main() {
 	configPath := flag.String("config", "config.json", "Path to config file")
 	flag.Parse()
+
+	// Load .env file
+	if err := godotenv.Load(); err != nil {
+		log.Println("No .env file found or error loading it, using system env variables")
+	}
 
 	// Load config
 	cfg, err := config.LoadConfig(*configPath)

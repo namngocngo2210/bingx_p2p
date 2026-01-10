@@ -5,6 +5,7 @@ import (
 	"log"
 	"math"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -112,34 +113,34 @@ func (w *PriceUpdater) processOnce() error {
 
 		for _, ad := range ads {
 			var newPrice float64
-			var trace string
 			tradeTypeName := "MUA"
 			if ad.TradeType == 2 {
 				tradeTypeName = "BÁN"
 			}
 
-			// In log bắt đầu xử lý ads
-			log.Println(strings.Repeat("-", 50))
-			log.Printf("BẮT ĐẦU XỬ LÝ AD #%d (%s) - Giá cũ: %.0f", ad.AdvertNo, tradeTypeName, ad.Price)
+			// In log bắt đầu xử lý ads (simplified)
+			// log.Println(strings.Repeat("-", 50))
+			// log.Printf("BẮT ĐẦU XỬ LÝ AD #%s (%s) - Giá cũ: %.0f", ad.AdvertNo, tradeTypeName, ad.Price)
 
 			if ad.TradeType == 1 { // BUY
-				newPrice, trace = w.calculateBuyPrice(refBuyPrice, marketBuyAds, ad.PriceStep)
+				// User BUY -> lấy Market SELL (Tab Bán) + Binance SELL
+				newPrice, _ = w.calculateBuyPrice(refSellPrice, marketSellAds, ad.PriceStep)
 			} else { // SELL
-				newPrice, trace = w.calculateSellPrice(refSellPrice, marketSellAds, ad.PriceStep)
+				// User SELL -> lấy Market BUY (Tab Mua) + Binance BUY
+				newPrice, _ = w.calculateSellPrice(refBuyPrice, marketBuyAds, ad.PriceStep)
 			}
 
-			// In trace chi tiết
-			log.Println(trace)
+			// Trace đã bỏ
+			// log.Println(trace)
 
 			if newPrice > 0 {
 				if newPrice != ad.Price {
-					log.Printf("=> KẾT LUẬN: CẦN UPDATE %.0f -> %.0f", ad.Price, newPrice)
+					log.Printf("[AD #%s %s] Giá cũ: %.0f -> Giá mới: %.0f", ad.AdvertNo, tradeTypeName, ad.Price, newPrice)
 					tasks = append(tasks, updateTask{ad: ad, newPrice: newPrice, account: account})
-				} else {
-					log.Printf("=> KẾT LUẬN: GIỮ NGUYÊN GIÁ %.0f", ad.Price)
 				}
+				// Bỏ log giữ nguyên giá
 			} else {
-				log.Println("=> KẾT LUẬN: KHÔNG TÍNH ĐƯỢC GIÁ MỚI")
+				log.Printf("[AD #%s] Không tính được giá mới", ad.AdvertNo)
 			}
 		}
 	}
@@ -169,12 +170,22 @@ func (w *PriceUpdater) processOnce() error {
 
 			err := w.bingx.ModifyAdPrice(task.ad.AdvertNo, task.newPrice, task.account.ApiKey, task.account.SecretKey)
 			if err != nil {
-				log.Printf("[THẤT BẠI] API Update Ad #%d: %v", task.ad.AdvertNo, err)
+				log.Printf("[THẤT BẠI] API Update Ad #%s: %v", task.ad.AdvertNo, err)
 				return
 			}
 
-			w.db.UpdateAdPrice(task.ad.AdvertNo, task.newPrice)
-			log.Printf("[THÀNH CÔNG] Đã update Ad #%d lên giá %.0f", task.ad.AdvertNo, task.newPrice)
+			// Gọi API lấy lại giá mới để verify
+			adDetail, err := w.bingx.GetMyAdDetail(task.ad.AdvertNo, task.account.ApiKey, task.account.SecretKey)
+			if err != nil {
+				log.Printf("[CẢNH BÁO] Không lấy được giá mới từ API: %v", err)
+				// Vẫn update database với giá đã gửi
+				w.db.UpdateAdPrice(task.ad.AdvertNo, task.newPrice)
+			} else {
+				// Parse giá từ API response
+				actualPrice, _ := strconv.ParseFloat(adDetail.FixedPrice, 64)
+				w.db.UpdateAdPrice(task.ad.AdvertNo, actualPrice)
+				log.Printf("[THÀNH CÔNG] Đã update Ad #%s lên giá %.0f (API xác nhận: %.0f)", task.ad.AdvertNo, task.newPrice, actualPrice)
+			}
 		}(task)
 	}
 
@@ -192,7 +203,7 @@ func (w *PriceUpdater) calculateBuyPrice(refPrice float64, marketAds []models.Ma
 
 	// Tính giá giới hạn có trượt giá của từng ad
 	limitPrice := refPrice + priceStep
-	steps = append(steps, fmt.Sprintf("  1. Giá tham chiếu Binance (MUA): %.0f + Step %.0f = %.0f", refPrice, priceStep, limitPrice))
+	steps = append(steps, fmt.Sprintf("  1. Giá tham chiếu Binance: %.0f + Step %.0f = %.0f", refPrice, priceStep, limitPrice))
 
 	// Filter
 	filtered := w.filterAds(marketAds, w.cfg.MinMaxAmount)
@@ -242,7 +253,7 @@ func (w *PriceUpdater) calculateSellPrice(refPrice float64, marketAds []models.M
 
 	// Tính giá giới hạn có trượt giá của từng ad
 	limitPrice := refPrice - priceStep
-	steps = append(steps, fmt.Sprintf("  1. Giá tham chiếu Binance (BÁN): %.0f - Step %.0f = %.0f", refPrice, priceStep, limitPrice))
+	steps = append(steps, fmt.Sprintf("  1. Giá tham chiếu Binance: %.0f - Step %.0f = %.0f", refPrice, priceStep, limitPrice))
 
 	// Filter
 	filtered := w.filterAds(marketAds, w.cfg.MinMaxAmount)
@@ -294,13 +305,26 @@ func (w *PriceUpdater) filterAds(ads []models.MarketAd, minMaxAmount float64) []
 
 	var result []models.MarketAd
 	for _, ad := range ads {
-		// Filter maxAmount
+		// Log debug so sánh (theo yêu cầu user)
+		// log.Printf("[DEBUG] Checking Ad %s: MaxPerOrderAmount %.0f vs MinMaxAmount %.0f", ad.Nickname, ad.MaxAmount, minMaxAmount)
+
+		// Filter maxAmount (bỏ debug log)
 		if ad.MaxAmount < minMaxAmount {
+			// log.Printf("[DEBUG] Loại bỏ Ad %s - Price: %.2f (MaxAmount %.0f < %.0f)", ad.Nickname, ad.Price, ad.MaxAmount, minMaxAmount)
 			continue
 		}
 
-		// Filter blacklist
-		if blacklistMap[ad.Nickname] {
+		// Filter blacklist (Check contains instead of exact match)
+		isBlacklisted := false
+		for _, blName := range w.cfg.NicknameBlacklist {
+			if strings.Contains(ad.Nickname, blName) {
+				isBlacklisted = true
+				break
+			}
+		}
+
+		if isBlacklisted {
+			// log.Printf("[DEBUG] Loại bỏ Ad %s - Price: %.2f (Blacklist)", ad.Nickname, ad.Price)
 			continue
 		}
 

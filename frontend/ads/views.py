@@ -17,7 +17,6 @@ class AdsUpdateStepView(LoginRequiredMixin, View):
             new_step = data.get('step')
             if new_step is not None:
                 ad = get_object_or_404(Advertisement, pk=pk)
-                # Verify that the user owns the account associated with the ad
                 if ad.account.user != request.user:
                     return JsonResponse({'success': False, 'error': 'Permission denied'}, status=403)
                 
@@ -27,6 +26,52 @@ class AdsUpdateStepView(LoginRequiredMixin, View):
             return JsonResponse({'success': False, 'error': 'Invalid data'})
         except Exception as e:
             return JsonResponse({'success': False, 'error': str(e)})
+
+class AdsUpdateTradeTypeView(LoginRequiredMixin, View):
+    def post(self, request, pk):
+        try:
+            data = json.loads(request.body)
+            new_type = data.get('trade_type')
+            if new_type in [1, 2]:
+                ad = get_object_or_404(Advertisement, pk=pk)
+                if ad.account.user != request.user:
+                    return JsonResponse({'success': False, 'error': 'Permission denied'}, status=403)
+                
+                ad.trade_type = new_type
+                ad.save()
+                return JsonResponse({'success': True})
+            return JsonResponse({'success': False, 'error': 'Invalid data (must be 1 or 2)'})
+        except Exception as e:
+            return JsonResponse({'success': False, 'error': str(e)})
+
+class AdsToggleStatusView(LoginRequiredMixin, View):
+    def post(self, request, pk):
+        try:
+            ad = get_object_or_404(Advertisement, pk=pk)
+            if ad.account.user != request.user:
+                return JsonResponse({'success': False, 'error': 'Permission denied'}, status=403)
+            
+            # Toggle logic: 1 (Active) <-> 0 (Stopped)
+            ad.status = 0 if ad.status == 1 else 1
+            ad.save()
+            
+            return JsonResponse({'success': True, 'new_status': ad.status})
+        except Exception as e:
+             return JsonResponse({'success': False, 'error': str(e)})
+
+
+
+class AdsDeleteView(LoginRequiredMixin, View):
+    def post(self, request, pk):
+        try:
+            ad = get_object_or_404(Advertisement, pk=pk)
+            if ad.account.user != request.user:
+                return JsonResponse({'success': False, 'error': 'Permission denied'}, status=403)
+            
+            ad.delete()
+            return JsonResponse({'success': True})
+        except Exception as e:
+             return JsonResponse({'success': False, 'error': str(e)})
 
 from django import forms
 
@@ -44,7 +89,7 @@ class AdvertisementForm(forms.ModelForm):
             'account': forms.Select(attrs={'class': 'form-select', 'style': 'width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;'}),
             'advert_no': forms.NumberInput(attrs={'class': 'form-control', 'style': 'width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;'}),
             'trade_type': forms.Select(attrs={'class': 'form-select', 'style': 'width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;'}),
-            'price_step': forms.NumberInput(attrs={'class': 'form-control', 'style': 'width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;'}),
+            'price_step': forms.NumberInput(attrs={'class': 'form-control', 'style': 'width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;', 'step': '1'}),
         }
 
 class AdsListView(LoginRequiredMixin, ListView):
@@ -67,6 +112,7 @@ class AdsListView(LoginRequiredMixin, ListView):
         context['form'] = AdvertisementForm()
         return context
 
+from accounts.encryption import decrypt_value
 from core.utils.bingx import BingXClient
 
 class AdsCreateView(LoginRequiredMixin, CreateView):
@@ -86,7 +132,11 @@ class AdsCreateView(LoginRequiredMixin, CreateView):
         
         # Call API to fetch initial data
         try:
-            client = BingXClient(account.api_key, account.secret_key)
+            # Decrypt API keys
+            api_key = decrypt_value(account.api_key)
+            secret_key = decrypt_value(account.secret_key)
+
+            client = BingXClient(api_key, secret_key)
             info = client.get_ad_detail(advert_no)
             if info:
                 form.instance.price = info['price']

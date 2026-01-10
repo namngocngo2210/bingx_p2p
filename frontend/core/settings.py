@@ -79,7 +79,13 @@ DATABASES = {
 
 if DATABASE_URL and '[YOUR-PASSWORD]' not in DATABASE_URL:
     try:
-        DATABASES['default'] = dj_database_url.parse(DATABASE_URL)
+        db_config = dj_database_url.parse(DATABASE_URL)
+        # Fix for Supabase Transaction Pooler (cursor does not exist error)
+        if 'OPTIONS' not in db_config:
+            db_config['OPTIONS'] = {}
+        # db_config['OPTIONS']['DISABLE_SERVER_SIDE_CURSORS'] = True # Reverted due to invalid DSN error
+        
+        DATABASES['default'] = db_config
     except Exception:
         pass  # Fallback to SQLite
 

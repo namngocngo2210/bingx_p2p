@@ -2,8 +2,10 @@ package services
 
 import (
 	"database/sql"
+	"fmt"
 
 	"github.com/namnn/p2p-backend/internal/models"
+	"github.com/namnn/p2p-backend/internal/utils"
 
 	_ "github.com/lib/pq"
 )
@@ -77,11 +79,24 @@ func (s *DatabaseService) GetAccountByID(accountID int64) (*models.Account, erro
 		return nil, err
 	}
 
+	// Giải mã API Key và Secret Key
+	decryptedApiKey, err := utils.DecryptValue(acc.ApiKey)
+	if err != nil {
+		return nil, fmt.Errorf("decrypt api_key failed: %v", err)
+	}
+	decryptedSecretKey, err := utils.DecryptValue(acc.SecretKey)
+	if err != nil {
+		return nil, fmt.Errorf("decrypt secret_key failed: %v", err)
+	}
+
+	acc.ApiKey = decryptedApiKey
+	acc.SecretKey = decryptedSecretKey
+
 	return &acc, nil
 }
 
 // UpdateAdPrice - Cập nhật giá mới vào DB
-func (s *DatabaseService) UpdateAdPrice(advertNo int64, newPrice float64) error {
+func (s *DatabaseService) UpdateAdPrice(advertNo string, newPrice float64) error {
 	query := `UPDATE advertisements SET price = $1, updated_at = NOW() WHERE advert_no = $2`
 	_, err := s.db.Exec(query, newPrice, advertNo)
 	return err
