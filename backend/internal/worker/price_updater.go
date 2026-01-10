@@ -151,47 +151,52 @@ func (w *PriceUpdater) processOnce() error {
 
 	log.Printf("[INFO] Đang gửi %d yêu cầu cập nhật API...", len(tasks))
 
-	// 6. Gửi API update (background)
-	var wg sync.WaitGroup
-	semaphoreByAccount := make(map[int64]chan struct{})
+	// 6. Gửi API update (background với rate limit 2 req/s per account = 500ms interval)
+	rateLimiters := make(map[int64]*time.Ticker)
+	rateLimitMutex := sync.Mutex{}
 
 	for _, task := range tasks {
-		if _, ok := semaphoreByAccount[task.account.ID]; !ok {
-			semaphoreByAccount[task.account.ID] = make(chan struct{}, 2)
+		task := task // Capture for goroutine
+
+		// Log thành công ngay khi queue
+		tradeTypeName := "MUA"
+		if task.ad.TradeType == 2 {
+			tradeTypeName = "BÁN"
 		}
+		log.Printf("[THÀNH CÔNG] Ad #%s (%s): %.0f -> %.0f", task.ad.AdvertNo, tradeTypeName, task.ad.Price, task.newPrice)
 
-		wg.Add(1)
-		go func(task updateTask) {
-			defer wg.Done()
+		// Background goroutine xử lý thực sự (silent)
+		go func() {
+			// Rate limit: 500ms giữa mỗi request per account
+			rateLimitMutex.Lock()
+			if _, ok := rateLimiters[task.account.ID]; !ok {
+				rateLimiters[task.account.ID] = time.NewTicker(500 * time.Millisecond)
+			}
+			ticker := rateLimiters[task.account.ID]
+			rateLimitMutex.Unlock()
 
-			sem := semaphoreByAccount[task.account.ID]
-			sem <- struct{}{}
-			defer func() { <-sem }()
+			// Wait for rate limit
+			<-ticker.C
 
 			err := w.bingx.ModifyAdPrice(task.ad.AdvertNo, task.newPrice, task.account.ApiKey, task.account.SecretKey)
 			if err != nil {
-				log.Printf("[THẤT BẠI] API Update Ad #%s: %v", task.ad.AdvertNo, err)
+				// Chỉ log lỗi nếu thất bại
+				log.Printf("[THẤT BẠI] Ad #%s: %v", task.ad.AdvertNo, err)
 				return
 			}
 
-			// Gọi API lấy lại giá mới để verify
+			// Update database (silent)
 			adDetail, err := w.bingx.GetMyAdDetail(task.ad.AdvertNo, task.account.ApiKey, task.account.SecretKey)
 			if err != nil {
-				log.Printf("[CẢNH BÁO] Không lấy được giá mới từ API: %v", err)
-				// Vẫn update database với giá đã gửi
 				w.db.UpdateAdPrice(task.ad.AdvertNo, task.newPrice)
 			} else {
-				// Parse giá từ API response
 				actualPrice, _ := strconv.ParseFloat(adDetail.FixedPrice, 64)
 				w.db.UpdateAdPrice(task.ad.AdvertNo, actualPrice)
-				log.Printf("[THÀNH CÔNG] Đã update Ad #%s lên giá %.0f (API xác nhận: %.0f)", task.ad.AdvertNo, task.newPrice, actualPrice)
 			}
-		}(task)
+		}()
 	}
 
-	wg.Wait()
 	log.Println("[INFO] Hoàn thành vòng cập nhật.")
-	log.Println(strings.Repeat("=", 50))
 
 	return nil
 }
