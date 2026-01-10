@@ -1,5 +1,5 @@
 {
-    "loopMs": 10,
+    "loopMs": 2000,
     "batchSize": 10,
     "bingxPageSize": 20,
     "nicknameBlacklist": [
