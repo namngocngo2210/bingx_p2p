@@ -1,0 +1,49 @@
+{% extends 'base.html' %}
+
+{% block title %}Thêm quảng cáo | P2P Trading CMS{% endblock %}
+{% block page_title %}Thêm quảng cáo thủ công{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width: 600px; margin: 0 auto;">
+    <div style="padding: 20px;">
+        <h3 style="margin-bottom: 20px; font-size: 1.25rem; font-weight: 600;">Thông tin quảng cáo</h3>
+
+        <form method="post">
+            {% csrf_token %}
+
+            {% if form.errors %}
+            <div
+                style="background-color: #fee2e2; border: 1px solid #ef4444; color: #b91c1c; padding: 10px; border-radius: 4px; margin-bottom: 20px;">
+                <p style="margin: 0; font-weight: 500;">Vui lòng sửa các lỗi sau:</p>
+                {{ form.errors }}
+            </div>
+            {% endif %}
+
+            {% for field in form %}
+            <div class="form-group" style="margin-bottom: 20px;">
+                <label for="{{ field.id_for_label }}"
+                    style="display: block; margin-bottom: 8px; font-weight: 500; color: #374151;">
+                    {{ field.label }}
+                    {% if field.field.required %}<span style="color: #ef4444;">*</span>{% endif %}
+                </label>
+                {{ field }}
+                {% if field.help_text %}
+                <small style="display: block; margin-top: 5px; color: #6b7280;">{{ field.help_text }}</small>
+                {% endif %}
+            </div>
+            {% endfor %}
+
+            <div style="margin-top: 30px; display: flex; gap: 10px;">
+                <button type="submit"
+                    style="background: #2563eb; color: white; padding: 10px 24px; border: none; border-radius: 4px; font-weight: 500; cursor: pointer;">
+                    <i class="fas fa-save" style="margin-right: 8px;"></i> Lưu quảng cáo
+                </button>
+                <a href="{% url 'ads:list' %}"
+                    style="background: #f3f4f6; color: #374151; padding: 10px 24px; border: 1px solid #d1d5db; border-radius: 4px; font-weight: 500; text-decoration: none; display: inline-block;">
+                    Hủy bỏ
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,21 @@
+{
+    "loopMs": 10,
+    "batchSize": 10,
+    "bingxPageSize": 30,
+    "nicknameBlacklist": [
+        "Loan Nguyễn",
+        "Trần Phú"
+    ],
+    "bingxMarketApiKey": "",
+    "bingxMarketSecretKey": "",
+    "binanceMarketApiKey": "OSmxhfOhactN6R4GgH2ubHsijz8lXmz1UgCsmRNwo46SxfrOwXYV6JGyMPAMY45m",
+    "binanceMarketSecretKey": "0NqeUbng09lmP86YNl0S5Kw1fG3iOwfa3zHINZnkNqYw1t3KW465nl8rfYd16VjR",
+    "binanceRows": 5,
+    "binanceBuyIndex": 3,
+    "binanceSellIndex": 4,
+    "minMaxAmount": 10000000,
+    "priceSellFilter": 10000000,
+    "priceStep": 0,
+    "dbWaitMs": 15000,
+    "databaseUrl": "postgresql://postgres.eurqqbvdpiwosqhmwfxb:8YMjVLmiMeTD7Vo3@aws-1-ap-south-1.pooler.supabase.com:6543/postgres"
+}

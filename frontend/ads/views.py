@@ -1,0 +1,107 @@
+from django.views import View
+from django.views.generic import ListView, CreateView
+from django.urls import reverse_lazy
+from django.contrib.auth.mixins import LoginRequiredMixin
+from django.http import JsonResponse
+from django.shortcuts import get_object_or_404
+from django.views.decorators.csrf import csrf_exempt
+from django.utils.decorators import method_decorator
+import json
+from .models import Advertisement
+from accounts.models import Account
+
+class AdsUpdateStepView(LoginRequiredMixin, View):
+    def post(self, request, pk):
+        try:
+            data = json.loads(request.body)
+            new_step = data.get('step')
+            if new_step is not None:
+                ad = get_object_or_404(Advertisement, pk=pk)
+                # Verify that the user owns the account associated with the ad
+                if ad.account.user != request.user:
+                    return JsonResponse({'success': False, 'error': 'Permission denied'}, status=403)
+                
+                ad.price_step = new_step
+                ad.save()
+                return JsonResponse({'success': True})
+            return JsonResponse({'success': False, 'error': 'Invalid data'})
+        except Exception as e:
+            return JsonResponse({'success': False, 'error': str(e)})
+
+from django import forms
+
+class AdvertisementForm(forms.ModelForm):
+    class Meta:
+        model = Advertisement
+        fields = ['account', 'advert_no', 'trade_type', 'price_step']
+        labels = {
+            'account': 'Tài khoản',
+            'advert_no': 'Mã quảng cáo (ID)',
+            'trade_type': 'Loại giao dịch',
+            'price_step': 'Bước trượt giá (Step)',
+        }
+        widgets = {
+            'account': forms.Select(attrs={'class': 'form-select', 'style': 'width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;'}),
+            'advert_no': forms.NumberInput(attrs={'class': 'form-control', 'style': 'width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;'}),
+            'trade_type': forms.Select(attrs={'class': 'form-select', 'style': 'width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;'}),
+            'price_step': forms.NumberInput(attrs={'class': 'form-control', 'style': 'width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;'}),
+        }
+
+class AdsListView(LoginRequiredMixin, ListView):
+    model = Advertisement
+    template_name = 'ads/list.html'
+    context_object_name = 'ads'
+    paginate_by = 20
+
+    def get_queryset(self):
+        queryset = super().get_queryset().select_related('account')
+        account_id = self.request.GET.get('account')
+        if account_id:
+            queryset = queryset.filter(account_id=account_id)
+        return queryset.order_by('-id')
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['accounts'] = Account.objects.filter(user=self.request.user)
+        context['selected_account'] = self.request.GET.get('account')
+        context['form'] = AdvertisementForm()
+        return context
+
+from core.utils.bingx import BingXClient
+
+class AdsCreateView(LoginRequiredMixin, CreateView):
+    model = Advertisement
+    template_name = 'ads/form.html'
+    form_class = AdvertisementForm
+    success_url = reverse_lazy('ads:list')
+
+    def form_valid(self, form):
+        account = form.cleaned_data['account']
+        advert_no = form.cleaned_data['advert_no']
+        
+        # Set default values
+        form.instance.status = 1 # Active by default logic
+        form.instance.price = 0
+        form.instance.transaction_amount = 0
+        
+        # Call API to fetch initial data
+        try:
+            client = BingXClient(account.api_key, account.secret_key)
+            info = client.get_ad_detail(advert_no)
+            if info:
+                form.instance.price = info['price']
+                form.instance.transaction_amount = info['transaction_amount']
+        except Exception as e:
+            print(f"Failed to fetch ad info: {e}")
+
+        self.object = form.save()
+
+        if self.request.headers.get('x-requested-with') == 'XMLHttpRequest':
+             return JsonResponse({'success': True})
+        
+        return super().form_valid(form)
+
+    def form_invalid(self, form):
+        if self.request.headers.get('x-requested-with') == 'XMLHttpRequest':
+            return JsonResponse({'success': False, 'errors': form.errors})
+        return super().form_invalid(form)

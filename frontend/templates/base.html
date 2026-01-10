@@ -220,25 +220,33 @@
 
         <ul class="nav-menu">
             <li class="nav-item">
-                <a href="{% url 'dashboard' %}" class="nav-link active">
+                <a href="{% url 'dashboard' %}" class="nav-link {% if request.path == '/' %}active{% endif %}">
                     <i class="fas fa-home"></i>
                     <span>Dashboard</span>
                 </a>
             </li>
             <li class="nav-item">
-                <a href="{% url 'orders:list' %}" class="nav-link">
+                <a href="{% url 'orders:list' %}" class="nav-link {% if '/orders/' in request.path %}active{% endif %}">
                     <i class="fas fa-list-alt"></i>
                     <span>Quản lý lệnh</span>
                 </a>
             </li>
             <li class="nav-item">
-                <a href="{% url 'transactions:list' %}" class="nav-link">
+                <a href="{% url 'ads:list' %}" class="nav-link {% if '/ads/' in request.path %}active{% endif %}">
+                    <i class="fas fa-bullhorn"></i>
+                    <span>Quản lý quảng cáo</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a href="{% url 'transactions:list' %}"
+                    class="nav-link {% if '/transactions/' in request.path %}active{% endif %}">
                     <i class="fas fa-exchange-alt"></i>
                     <span>Quản lý giao dịch</span>
                 </a>
             </li>
             <li class="nav-item">
-                <a href="{% url 'accounts:list' %}" class="nav-link">
+                <a href="{% url 'accounts:list' %}"
+                    class="nav-link {% if '/accounts/' in request.path %}active{% endif %}">
                     <i class="fas fa-cog"></i>
                     <span>Cấu hình</span>
                 </a>
