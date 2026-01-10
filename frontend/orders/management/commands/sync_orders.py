@@ -6,6 +6,7 @@ Usage:
     python manage.py sync_orders --interval 30
 """
 import time
+import re
 import hmac
 import hashlib
 import requests
@@ -13,9 +14,10 @@ from datetime import datetime
 from decimal import Decimal
 from django.core.management.base import BaseCommand
 from django.utils import timezone
-from orders.models import Order
+from orders.models import Order, PendingRelease
 from accounts.models import Account
 from accounts.encryption import decrypt_value
+from transactions.models import Transaction
 
 
 class Command(BaseCommand):
@@ -59,6 +61,9 @@ class Command(BaseCommand):
         for account in accounts:
             if account.platform.code == 'BINGX':
                 self.sync_bingx_orders(account)
+        
+        # Kiểm tra orders trong transactions sau khi sync xong
+        self.check_orders_in_transactions()
 
     def get_sign(self, api_secret: str, payload: str) -> str:
         """
@@ -141,32 +146,156 @@ class Command(BaseCommand):
                 if not exchange_order_id:
                     continue
                 
-                create_time = order_data.get('createTime') or order_data.get('createdTime')
-                created_at_exchange = None
-                if create_time:
-                    if isinstance(create_time, (int, float)):
-                        created_at_exchange = datetime.fromtimestamp(
-                            create_time / 1000, tz=timezone.utc
-                        )
+                new_status = int(order_data.get('orderStatus') or order_data.get('status') or 1)
                 
-                defaults = {
-                    'account': account,
-                    'status': int(order_data.get('orderStatus') or order_data.get('status') or 1),
-                    'trade_type': int(order_data.get('tradeType') or 1),
-                    'asset': order_data.get('asset', 'USDT'),
-                    'fiat_unit': order_data.get('fiatUnit', 'VND'),
-                    'price': Decimal(str(order_data.get('price', 0))),
-                    'amount_token': Decimal(str(order_data.get('number') or order_data.get('amount', 0))),
-                    'amount_fiat': Decimal(str(order_data.get('totalAmount') or order_data.get('amount', 0))),
-                    'created_at_exchange': created_at_exchange,
-                    'buyer_info': order_data.get('buyerInfo', {}),
-                    'seller_info': order_data.get('sellerInfo', {}),
-                    'payment_method_info': order_data.get('paymentInfo') or order_data.get('paymentMethod', {}),
-                }
+                # Kiểm tra order đã tồn tại chưa
+                existing_order = Order.objects.filter(exchange_order_id=exchange_order_id).first()
                 
-                Order.objects.update_or_create(
-                    exchange_order_id=exchange_order_id,
-                    defaults=defaults
-                )
+                if existing_order:
+                    # Chỉ update status nếu khác
+                    if existing_order.status != new_status:
+                        existing_order.status = new_status
+                        existing_order.save(update_fields=['status'])
+                else:
+                    # Tạo mới order
+                    create_time = order_data.get('createTime') or order_data.get('createdTime')
+                    created_at_exchange = None
+                    if create_time:
+                        if isinstance(create_time, (int, float)):
+                            created_at_exchange = datetime.fromtimestamp(
+                                create_time / 1000, tz=timezone.utc
+                            )
+                    
+                    Order.objects.create(
+                        exchange_order_id=exchange_order_id,
+                        account=account,
+                        status=new_status,
+                        trade_type=int(order_data.get('tradeType') or 1),
+                        asset=order_data.get('asset', 'USDT'),
+                        fiat_unit=order_data.get('fiatUnit', 'VND'),
+                        price=Decimal(str(order_data.get('price', 0))),
+                        amount_token=Decimal(str(order_data.get('number') or order_data.get('amount', 0))),
+                        amount_fiat=Decimal(str(order_data.get('totalAmount') or order_data.get('amount', 0))),
+                        created_at_exchange=created_at_exchange,
+                        buyer_info=order_data.get('buyerInfo', {}),
+                        seller_info=order_data.get('sellerInfo', {}),
+                        payment_method_info=order_data.get('paymentInfo') or order_data.get('paymentMethod', {}),
+                    )
             except Exception as e:
                 self.stdout.write(self.style.WARNING(f'    Lỗi lưu order: {e}'))
+
+    def check_orders_in_transactions(self):
+        """
+        Kiểm tra các sell orders có status=1 có mã lệnh nằm trong content của transactions không.
+        Mã lệnh: 19 ký tự số bắt đầu bằng 15.
+        - Nếu tổng số tiền transactions >= số tiền lệnh: gọi modifyStatus action=3
+        - Nếu tổng số tiền transactions < số tiền lệnh: skip, chờ chuyển bổ sung
+        """
+        from decimal import Decimal
+        
+        # Lấy 50 transactions gần nhất
+        recent_transactions = list(Transaction.objects.all()[:50])
+        
+        # Build map: order_code -> list of transactions
+        pattern = r'15\d{17}'  # 15 + 17 số = 19 ký tự
+        order_transactions_map = {}  # order_code -> [(txn, amount), ...]
+        
+        for txn in recent_transactions:
+            if txn.content:
+                matches = re.findall(pattern, txn.content)
+                for order_code in matches:
+                    if order_code not in order_transactions_map:
+                        order_transactions_map[order_code] = []
+                    order_transactions_map[order_code].append(txn)
+        
+        if not order_transactions_map:
+            self.stdout.write('Không tìm thấy mã lệnh nào trong transactions')
+            return []
+        
+        self.stdout.write(f'Tìm thấy {len(order_transactions_map)} mã lệnh trong transactions')
+        
+        # Lấy sell orders có status=1 (trade_type=2 là sell)
+        sell_orders = Order.objects.filter(trade_type=2, status=1).select_related('account')
+        
+        matched_orders = []
+        skipped_orders = []
+        
+        for order in sell_orders:
+            order_code = str(order.exchange_order_id)
+            
+            if order_code not in order_transactions_map:
+                continue
+            
+            # Tính tổng số tiền của các transactions khớp mã lệnh
+            txn_list = order_transactions_map[order_code]
+            total_txn_amount = sum(txn.amount for txn in txn_list)
+            
+            order_amount = order.amount_fiat
+            
+            self.stdout.write(f'  Order {order_code}: Lệnh={order_amount:,.0f}, Transactions={total_txn_amount:,.0f} ({len(txn_list)} giao dịch)')
+            
+            if total_txn_amount >= order_amount:
+                # Đủ tiền -> thêm vào queue pending_releases
+                # Kiểm tra đã có pending chưa để tránh duplicate
+                existing_pending = PendingRelease.objects.filter(order=order, is_processed=False).exists()
+                if not existing_pending:
+                    pending = PendingRelease.objects.create(order=order, delay=60)
+                    matched_orders.append(order)
+                    self.stdout.write(self.style.SUCCESS(
+                        f'    -> ĐỦ TIỀN. Insert pending_releases: id={pending.id}, order_id={order.id}, '
+                        f'exchange_order_id={order_code}, delay=60s, created_at={pending.created_at}'
+                    ))
+                else:
+                    self.stdout.write(f'    -> Đã có trong queue pending_releases, bỏ qua.')
+            else:
+                # Chưa đủ tiền -> skip
+                skipped_orders.append(order)
+                diff = order_amount - total_txn_amount
+                self.stdout.write(self.style.WARNING(f'    -> THIẾU {diff:,.0f}. Skip, chờ chuyển bổ sung.'))
+        
+        self.stdout.write(f'Tổng: {len(matched_orders)} orders thêm vào queue, {len(skipped_orders)} orders chờ bổ sung')
+        return matched_orders
+
+    def call_modify_status(self, order, action):
+        """
+        Gọi BingX API modifyStatus cho order.
+        action=3: Release/Complete
+        """
+        try:
+            api_key = decrypt_value(order.account.api_key)
+            secret_key = decrypt_value(order.account.secret_key)
+            
+            base_url = 'https://open-api.bingx.com'
+            endpoint = '/openApi/p2p/v1/merchant/order/modifyStatus'
+            
+            timestamp = int(time.time() * 1000)
+            params = {
+                'orderNo': int(order.exchange_order_id),
+                'action': action,
+                'timestamp': timestamp,
+            }
+            
+            # Sort và tạo signature
+            sorted_keys = sorted(params.keys())
+            params_str = "&".join([f"{k}={params[k]}" for k in sorted_keys])
+            sign = hmac.new(secret_key.encode(), params_str.encode(), hashlib.sha256).hexdigest()
+            
+            url = f'{base_url}{endpoint}'
+            body_params = params.copy()
+            body_params['signature'] = sign
+            
+            headers = {
+                'X-BX-APIKEY': api_key,
+                'Content-Type': 'application/json'
+            }
+            
+            response = requests.post(url, json=body_params, headers=headers, timeout=10)
+            data = response.json()
+            
+            if data.get('code') == 0:
+                self.stdout.write(self.style.SUCCESS(f'    ModifyStatus thành công cho order {order.exchange_order_id}'))
+            else:
+                self.stdout.write(self.style.ERROR(f'    ModifyStatus lỗi: {data.get("msg")}'))
+                
+        except Exception as e:
+            self.stdout.write(self.style.ERROR(f'    Lỗi gọi modifyStatus: {e}'))

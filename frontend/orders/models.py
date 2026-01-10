@@ -55,3 +55,20 @@ class Order(models.Model):
             6: 'danger',    # Khiếu nại
         }
         return colors.get(self.status, 'muted')
+
+
+class PendingRelease(models.Model):
+    """Queue các order chờ xử lý release sau delay"""
+    order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name='pending_releases')
+    delay = models.IntegerField(default=60, help_text='Delay tính bằng giây')
+    is_processed = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    processed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = 'pending_releases'
+        managed = False
+        ordering = ['created_at']
+
+    def __str__(self):
+        return f"Pending #{self.order.exchange_order_id}"

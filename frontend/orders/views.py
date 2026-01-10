@@ -1,6 +1,7 @@
 from django.shortcuts import render
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
+from django.views.decorators.csrf import csrf_exempt
 from .models import Order
 from accounts.models import Account
 import urllib.parse
@@ -537,6 +538,76 @@ def confirm_order_api(request, order_no):
                     'signature_generated': sign
                 }
             }, status=400)
+            
+    except Exception as e:
+        return JsonResponse({'error': str(e)}, status=500)
+
+
+@login_required
+@csrf_exempt
+def modify_status_api(request, order_no, action):
+    """
+    API để thay đổi trạng thái order.
+    action=2: Confirm Paid
+    action=3: Release/Complete
+    """
+    if request.method != 'POST':
+        return JsonResponse({'error': 'Method not allowed'}, status=405)
+    
+    import time
+    import hmac
+    import hashlib
+    import requests
+    from accounts.encryption import decrypt_value
+    
+    try:
+        # Validate action
+        if action not in [2, 3]:
+            return JsonResponse({'error': 'Invalid action. Use 2 (Confirm Paid) or 3 (Release)'}, status=400)
+        
+        # Tìm order
+        try:
+            order = Order.objects.select_related('account').get(exchange_order_id=order_no)
+        except Order.DoesNotExist:
+            return JsonResponse({'error': 'Order not found'}, status=404)
+        
+        if order.account.user != request.user:
+            return JsonResponse({'error': 'Permission denied'}, status=403)
+        
+        account = order.account
+        api_key = decrypt_value(account.api_key)
+        secret_key = decrypt_value(account.secret_key)
+        
+        base_url = 'https://open-api.bingx.com'
+        endpoint = '/openApi/p2p/v1/merchant/order/modifyStatus'
+        
+        timestamp = int(time.time() * 1000)
+        params = {
+            'orderNo': int(order_no),
+            'action': action,
+            'timestamp': timestamp,
+        }
+        
+        sorted_keys = sorted(params.keys())
+        params_str = "&".join([f"{k}={params[k]}" for k in sorted_keys])
+        sign = hmac.new(secret_key.encode(), params_str.encode(), hashlib.sha256).hexdigest()
+        
+        url = f'{base_url}{endpoint}'
+        body_params = params.copy()
+        body_params['signature'] = sign
+        
+        headers = {
+            'X-BX-APIKEY': api_key,
+            'Content-Type': 'application/json'
+        }
+        
+        response = requests.post(url, json=body_params, headers=headers, timeout=10)
+        data = response.json()
+        
+        if data.get('code') == 0:
+            return JsonResponse({'success': True, 'message': f'Action {action} executed successfully'})
+        else:
+            return JsonResponse({'error': data.get('msg', 'API error')}, status=400)
             
     except Exception as e:
         return JsonResponse({'error': str(e)}, status=500)
