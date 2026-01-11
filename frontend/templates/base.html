@@ -205,6 +205,182 @@
             color: var(--text-muted);
             margin-top: 0.25rem;
         }
+
+        /* ======== RESPONSIVE MOBILE STYLES ======== */
+        
+        /* Mobile menu toggle button */
+        .mobile-menu-toggle {
+            display: none;
+            background: none;
+            border: none;
+            font-size: 1.5rem;
+            color: var(--text-dark);
+            cursor: pointer;
+            padding: 0.5rem;
+        }
+
+        /* Responsive table wrapper */
+        .table-responsive {
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        /* Mobile breakpoint */
+        @media screen and (max-width: 768px) {
+            /* Hide sidebar on mobile */
+            .sidebar {
+                position: fixed;
+                left: -100%;
+                transition: left 0.3s ease;
+                z-index: 1000;
+                width: 80%;
+                max-width: 280px;
+            }
+
+            .sidebar.open {
+                left: 0;
+            }
+
+            /* Sidebar overlay */
+            .sidebar-overlay {
+                display: none;
+                position: fixed;
+                top: 0;
+                left: 0;
+                right: 0;
+                bottom: 0;
+                background: rgba(0,0,0,0.5);
+                z-index: 999;
+            }
+
+            .sidebar-overlay.active {
+                display: block;
+            }
+
+            /* Adjust navbar for mobile */
+            .navbar {
+                left: 0;
+                padding: 0 1rem;
+            }
+
+            /* Show mobile menu toggle */
+            .mobile-menu-toggle {
+                display: block;
+            }
+
+            /* Adjust main content for mobile */
+            .main-content {
+                margin-left: 0;
+                padding: 1rem;
+            }
+
+            /* Card responsive tables - Stack vertically */
+            .table {
+                display: block;
+                width: 100%;
+            }
+
+            .table thead {
+                display: none;
+            }
+
+            .table tbody {
+                display: block;
+            }
+
+            .table tr {
+                display: block;
+                margin-bottom: 1rem;
+                border: 1px solid var(--border-color);
+                border-radius: 0.5rem;
+                padding: 0.75rem;
+                background: #fff;
+            }
+
+            .table td {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                padding: 0.5rem 0;
+                border-bottom: 1px solid #f3f4f6;
+                text-align: right;
+                word-break: break-word;
+                gap: 1rem;
+            }
+
+            .table td:last-child {
+                border-bottom: none;
+            }
+
+            /* Add data-label for mobile */
+            .table td::before {
+                content: attr(data-label);
+                font-weight: 500;
+                color: var(--text-muted);
+                text-align: left;
+                font-size: 0.75rem;
+                text-transform: uppercase;
+                flex-shrink: 0;
+                min-width: 80px;
+            }
+
+            .table td code {
+                font-size: 0.7rem;
+                word-break: break-all;
+            }
+
+            /* Filters responsive */
+            .filters {
+                flex-direction: column;
+                align-items: stretch !important;
+            }
+
+            .filter-group {
+                flex-direction: column;
+                align-items: stretch !important;
+            }
+
+            .filter-group label {
+                margin-bottom: 0.25rem;
+            }
+
+            .filter-group input,
+            .filter-group select {
+                width: 100% !important;
+            }
+
+            /* Modal responsive */
+            .modal-content {
+                width: 95% !important;
+                max-width: none !important;
+                margin: 1rem;
+            }
+
+            /* Stats grid responsive */
+            .stats-grid {
+                grid-template-columns: 1fr;
+            }
+
+            /* Page header responsive */
+            .page-header {
+                margin-bottom: 1rem;
+            }
+
+            .page-title {
+                font-size: 1.125rem;
+            }
+        }
+
+        /* Small mobile */
+        @media screen and (max-width: 480px) {
+            .navbar-right .user-info {
+                display: none;
+            }
+
+            .card {
+                padding: 0.75rem;
+            }
+        }
     </style>
     {% block extra_css %}{% endblock %}
 </head>
@@ -254,9 +430,15 @@
         </ul>
     </aside>
 
+    <!-- Sidebar overlay for mobile -->
+    <div class="sidebar-overlay" onclick="toggleSidebar()"></div>
+
     <!-- Navbar -->
     <nav class="navbar">
-        <div class="navbar-left">
+        <div class="navbar-left" style="display: flex; align-items: center; gap: 1rem;">
+            <button class="mobile-menu-toggle" onclick="toggleSidebar()">
+                <i class="fas fa-bars"></i>
+            </button>
             <h1>{% block page_title %}Dashboard{% endblock %}</h1>
         </div>
         <div class="navbar-right">
@@ -275,6 +457,14 @@
         {% block content %}{% endblock %}
     </main>
 
+    <script>
+        function toggleSidebar() {
+            const sidebar = document.querySelector('.sidebar');
+            const overlay = document.querySelector('.sidebar-overlay');
+            sidebar.classList.toggle('open');
+            overlay.classList.toggle('active');
+        }
+    </script>
     {% block extra_js %}{% endblock %}
 </body>
 

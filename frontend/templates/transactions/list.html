@@ -42,19 +42,19 @@
         <tbody>
             {% for txn in page_obj %}
             <tr>
-                <td><code>{{ txn.transaction_id }}</code></td>
-                <td class="{% if txn.transaction_type == 'IN' %}text-success{% else %}text-danger{% endif %}">
+                <td data-label="ID"><code>{{ txn.transaction_id }}</code></td>
+                <td data-label="Số tiền" class="{% if txn.transaction_type == 'IN' %}text-success{% else %}text-danger{% endif %}">
                     <strong>{% if txn.transaction_type == 'IN' %}+{{ txn.amount|floatformat:0|intcomma }}{% else %}-{{ txn.amount|floatformat:0|intcomma }}{% endif %}</strong>
                 </td>
-                <td>
+                <td data-label="Loại">
                     {% if txn.transaction_type == 'IN' %}
                     <span class="badge badge-success">Tiền vào</span>
                     {% else %}
                     <span class="badge badge-danger">Tiền ra</span>
                     {% endif %}
                 </td>
-                <td style="max-width: 300px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="{{ txn.content }}">{{ txn.content|default:"-" }}</td>
-                <td>{{ txn.transaction_date|date:"d/m/Y H:i" }}</td>
+                <td data-label="Nội dung" style="max-width: 300px; white-space: normal; word-break: break-word;" title="{{ txn.content }}">{{ txn.content|default:"-" }}</td>
+                <td data-label="Thời gian">{{ txn.transaction_date|date:"d/m/Y H:i" }}</td>
             </tr>
             {% empty %}
             <tr>

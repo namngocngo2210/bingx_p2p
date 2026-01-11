@@ -68,19 +68,19 @@
         <tbody id="ordersBody">
             {% for order in orders %}
             <tr>
-                <td><code>{{ order.exchange_order_id|unlocalize }}</code></td>
-                <td>{{ order.account.label|default:"Không tên" }}</td>
-                <td>
+                <td data-label="Mã lệnh"><code>{{ order.exchange_order_id|unlocalize }}</code></td>
+                <td data-label="Tài khoản">{{ order.account.label|default:"Không tên" }}</td>
+                <td data-label="Loại">
                     <span class="badge badge-{% if order.trade_type == 1 %}success{% else %}info{% endif %}">
                         {{ order.get_trade_type_display }}
                     </span>
                 </td>
-                <td>{{ order.formatted_amount_token }} {{ order.asset }}</td>
-                <td>{{ order.formatted_price }} {{ order.fiat_unit }}</td>
-                <td><strong>{{ order.formatted_amount_fiat }} {{ order.fiat_unit }}</strong></td>
-                <td><span class="badge badge-{{ order.status_color }}">{{ order.get_status_display }}</span></td>
-                <td>{{ order.created_at_exchange|date:"d/m/Y H:i" }}</td>
-                <td>
+                <td data-label="Số lượng">{{ order.formatted_amount_token }} {{ order.asset }}</td>
+                <td data-label="Giá">{{ order.formatted_price }} {{ order.fiat_unit }}</td>
+                <td data-label="Tổng tiền"><strong>{{ order.formatted_amount_fiat }} {{ order.fiat_unit }}</strong></td>
+                <td data-label="Trạng thái"><span class="badge badge-{{ order.status_color }}">{{ order.get_status_display }}</span></td>
+                <td data-label="Thời gian">{{ order.created_at_exchange|date:"d/m/Y H:i" }}</td>
+                <td data-label="Thao tác">
                     <button class="btn btn-sm btn-info" onclick="showOrderDetail('{{ order.exchange_order_id|unlocalize }}')">
                         Xem
                     </button>
@@ -459,11 +459,6 @@
 
 
     function confirmOrder(btn, orderNo, tradeType, currentStatus) {
-        let msg = 'Bạn có chắc chắn muốn hoàn thành lệnh này?';
-        if (tradeType == 1) msg = 'Xác nhận ĐÃ THANH TOÁN cho người bán?';
-        if (tradeType == 2) msg = 'Xác nhận ĐÃ NHẬN ĐỦ TIỀN và mở khóa coin?';
-
-        if (!confirm(msg)) return;
 
         // const btn = event.target; // Replaced by explicit argument
         const originalText = btn.innerHTML;

@@ -107,14 +107,14 @@
             <tbody>
                 {% for ad in ads %}
                 <tr style="border-bottom: 1px solid #eee;">
-                    <td style="padding: 12px; text-align: center;">{{ ad.advert_no|unlocalize }}</td>
-                    <td style="padding: 12px; text-align: center;">
+                    <td data-label="Mã QC" style="padding: 12px; text-align: center;">{{ ad.advert_no|unlocalize }}</td>
+                    <td data-label="Tài khoản" style="padding: 12px; text-align: center;">
                         <span class="badge"
                             style="background: #f3f4f6; color: #374151; padding: 4px 8px; border-radius: 4px; font-size: 0.85em;">
                             {{ ad.account.label }}
                         </span>
                     </td>
-                    <td style="padding: 12px; text-align: center;">
+                    <td data-label="Loại" style="padding: 12px; text-align: center;">
                         <div style="display: flex; align-items: center; justify-content: center; gap: 5px;">
                             <select class="trade-type-select form-select" data-id="{{ ad.id }}"
                                 style="padding: 4px; border: 1px solid #ddd; border-radius: 4px; font-weight: 600; font-size: 0.9em; {% if ad.trade_type == 1 %}color: #10b981; border-color: #10b981;{% else %}color: #ef4444; border-color: #ef4444;{% endif %}">
@@ -124,10 +124,10 @@
                             <span class="status-icon"></span>
                         </div>
                     </td>
-                    <td style="padding: 12px; text-align: center; font-weight: 600;">
+                    <td data-label="Giá" style="padding: 12px; text-align: center; font-weight: 600;">
                         {{ ad.price|intcomma }} VND
                     </td>
-                    <td style="padding: 12px; text-align: center; color: #6b7280;">
+                    <td data-label="Step" style="padding: 12px; text-align: center; color: #6b7280;">
                         <div style="display: flex; align-items: center; justify-content: center; gap: 5px;">
                             <input type="number" step="1" class="step-input" data-id="{{ ad.id }}"
                                 value="{{ ad.price_step|stringformat:'.0f' }}"
@@ -136,13 +136,13 @@
                         </div>
                     </td>
 
-                    <td style="padding: 12px; display: flex; align-items: center; justify-content: center;">
+                    <td data-label="Trạng thái" style="padding: 12px; display: flex; align-items: center; justify-content: center;">
                         <label class="switch">
                             <input type="checkbox" class="status-toggle-checkbox" data-id="{{ ad.id }}" {% if ad.status == 1 %}checked{% endif %}>
                             <span class="slider"></span>
                         </label>
                     </td>
-                    <td style="padding: 12px; text-align: center;">
+                    <td data-label="Hành động" style="padding: 12px; text-align: center;">
                         <button onclick="deleteAd({{ ad.id }})"
                             style="background: #fee2e2; color: #b91c1c; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer;"
                             title="Xóa quảng cáo">
