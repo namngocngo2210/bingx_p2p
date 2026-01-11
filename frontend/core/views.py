@@ -82,16 +82,30 @@ def dashboard_api(request):
             response = requests.get(url, headers=headers, timeout=10)
             data = response.json()
             
+            # Debug: Log raw response
+            print(f"[DEBUG] Dashboard API - Page {page_id}")
+            print(f"[DEBUG] Response code: {data.get('code')}, msg: {data.get('msg')}")
+            print(f"[DEBUG] Orders count: {len(data.get('data', {}).get('result', []))}")
+            
             if data.get('code') != 0:
+                print(f"[DEBUG] API Error: {data}")
                 return JsonResponse({'error': data.get('msg', 'API error')}, status=400)
             
             orders = data.get('data', {}).get('result', [])
             if not orders:
+                print(f"[DEBUG] No more orders, breaking loop")
                 break
             
             should_stop = False
-            for order in orders:
+            orders_processed = 0
+            orders_skipped = 0
+            
+            for idx, order in enumerate(orders):
                 create_time_raw = order.get('createTime', 0)
+                
+                # Debug first 3 orders
+                if idx < 3:
+                    print(f"[DEBUG] Order {idx}: createTime={create_time_raw}, tradeType={order.get('tradeType')}, number={order.get('number')}")
                 
                 # Parse createTime - có thể là timestamp (int/str) hoặc date string
                 try:
@@ -101,17 +115,30 @@ def dashboard_api(request):
                         if create_time_raw.isdigit():
                             create_time_ms = int(create_time_raw)
                         else:
-                            # Parse date string like "Sun Jan 11 04:07:20 CST 2026"
-                            from dateutil import parser as date_parser
-                            parsed_dt = date_parser.parse(create_time_raw)
+                            # Parse date string like "Sun Jan 11 13:22:12 CST 2026"
+                            # Format: "%a %b %d %H:%M:%S %Z %Y"
+                            # Note: CST = China Standard Time (UTC+8) in BingX context
+                            clean_str = create_time_raw.replace('CST', '').strip()
+                            parsed_dt = datetime.strptime(clean_str, "%a %b %d %H:%M:%S %Y")
+                            # Assume CST = UTC+8, convert to UTC+7 for comparison
+                            parsed_dt = parsed_dt.replace(tzinfo=pytz.timezone('Asia/Shanghai'))
                             create_time_ms = int(parsed_dt.timestamp() * 1000)
                     else:
                         create_time_ms = 0
-                except:
+                except Exception as e:
+                    print(f"[DEBUG] Parse error for createTime={create_time_raw}: {e}")
                     create_time_ms = 0
+                    create_time_ms = 0
+                
+                # Debug: compare times
+                if idx < 3:
+                    print(f"[DEBUG] Order {idx}: parsed_ms={create_time_ms}, start_of_day_ms={start_of_day_ms}, is_today={create_time_ms >= start_of_day_ms}")
                 
                 # Check if order is before today
                 if create_time_ms < start_of_day_ms:
+                    orders_skipped += 1
+                    if orders_skipped == 1:
+                        print(f"[DEBUG] First skipped order: createTime={create_time_raw}, parsed={create_time_ms}")
                     should_stop = True
                     break
                 

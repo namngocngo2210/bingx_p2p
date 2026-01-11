@@ -217,6 +217,8 @@ def order_detail_api(request, order_no):
                     'buyerRealName': order_data.get('buyerInfo', {}).get('realName', ''),
                     'sellerNickname': order_data.get('sellerInfo', {}).get('nickname', '') or order_data.get('sellerNickname', ''),
                     'sellerRealName': order_data.get('sellerInfo', {}).get('realName', ''),
+                    'remainingExpirySeconds': order_data.get('remainingOrderExpirySeconds', 0),
+                    'expiryMinutes': order_data.get('expiryMinutes', 30),
                 }
             }
             

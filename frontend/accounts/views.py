@@ -87,3 +87,62 @@ def account_delete(request, pk):
         messages.success(request, 'Đã xóa tài khoản!')
         return redirect('accounts:list')
     return render(request, 'accounts/delete.html', {'account': account})
+
+
+# ========== CONFIG JSON EDITOR APIs ==========
+import json
+import os
+from django.http import JsonResponse
+from django.views.decorators.csrf import csrf_exempt
+
+CONFIG_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), 'backend', 'config.json')
+
+@login_required
+def get_config_api(request):
+    """API đọc config.json"""
+    try:
+        with open(CONFIG_PATH, 'r', encoding='utf-8') as f:
+            config = json.load(f)
+        return JsonResponse({'success': True, 'config': config})
+    except FileNotFoundError:
+        return JsonResponse({'error': 'Config file not found'}, status=404)
+    except json.JSONDecodeError as e:
+        return JsonResponse({'error': f'Invalid JSON: {str(e)}'}, status=400)
+    except Exception as e:
+        return JsonResponse({'error': str(e)}, status=500)
+
+
+@login_required
+@csrf_exempt
+def save_config_api(request):
+    """API lưu config.json"""
+    if request.method != 'POST':
+        return JsonResponse({'error': 'Method not allowed'}, status=405)
+    
+    try:
+        data = json.loads(request.body)
+        config = data.get('config')
+        
+        if not config:
+            return JsonResponse({'error': 'Missing config data'}, status=400)
+        
+        # Validate JSON
+        json.dumps(config)
+        
+        # Backup old config
+        backup_path = CONFIG_PATH + '.bak'
+        if os.path.exists(CONFIG_PATH):
+            with open(CONFIG_PATH, 'r', encoding='utf-8') as f:
+                old_config = f.read()
+            with open(backup_path, 'w', encoding='utf-8') as f:
+                f.write(old_config)
+        
+        # Save new config
+        with open(CONFIG_PATH, 'w', encoding='utf-8') as f:
+            json.dump(config, f, indent=4, ensure_ascii=False)
+        
+        return JsonResponse({'success': True, 'message': 'Config saved successfully'})
+    except json.JSONDecodeError as e:
+        return JsonResponse({'error': f'Invalid JSON: {str(e)}'}, status=400)
+    except Exception as e:
+        return JsonResponse({'error': str(e)}, status=500)

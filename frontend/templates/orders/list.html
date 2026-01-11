@@ -198,6 +198,23 @@
         background: #f3f4f6;
         color: #6b7280;
     }
+
+    /* Modal font size */
+    #orderModal .modal-content {
+        font-size: 1rem;
+    }
+
+    #orderModal .info-row {
+        font-size: 1rem;
+    }
+
+    #orderModal table {
+        font-size: 1rem !important;
+    }
+
+    #orderModal h4 {
+        font-size: 1.1rem;
+    }
 </style>
 
 <script>
@@ -208,7 +225,7 @@
         'Sacombank': { standardName: 'STB', keywords: ['sacombank', 'sacom'] },
         'BIDV': { standardName: 'BIDV', keywords: ['bidv', 'đầu tư'] },
         'Vietcombank': { standardName: 'VCB', keywords: ['vietcombank', 'vcb', 'vietcombanhk', 'ngoại thương việt nam', 'vietcom bank'] },
-        'VietinBank': { standardName: 'CTG', keywords: ['vietinbank', 'viettinbank', 'vietin', 'công thương', 'viettin bank', 'vietınbank'] },
+        'VietinBank': { standardName: 'vietinbank', keywords: ['vietinbank', 'viettinbank', 'vietin', 'công thương', 'viettin bank', 'vietınbank'] },
         'MBBank': { standardName: 'MB', keywords: ['mbbank', 'mb', 'mbank', 'ngân hàng quân đội', 'mbbak', 'mbb', 'mb bank'] },
         'SeaBank': { standardName: 'SEAB', keywords: ['sea', 'seabank', 'sea bank'] },
         'VPBank': { standardName: 'VPB', keywords: ['vpbank', 'vp bank', 'việt nam thịnh vượng', 'vpb'] },
@@ -343,6 +360,36 @@
         startAutoRefresh();
     }
 
+    // Countdown timer functions
+    let countdownInterval = null;
+
+    function formatCountdown(seconds) {
+        if (seconds <= 0) return '<span style="color: #dc2626;">Hết hạn</span>';
+        const mins = Math.floor(seconds / 60);
+        const secs = seconds % 60;
+        const color = seconds < 300 ? '#dc2626' : (seconds < 600 ? '#f59e0b' : '#10b981');
+        return `<span style="color: ${color}; font-weight: 600;">${mins}:${secs.toString().padStart(2, '0')}</span>`;
+    }
+
+    function startCountdownTimer() {
+        if (countdownInterval) clearInterval(countdownInterval);
+        
+        const timerEl = document.getElementById('countdown-timer');
+        if (!timerEl) return;
+        
+        let seconds = parseInt(timerEl.dataset.seconds) || 0;
+        
+        countdownInterval = setInterval(() => {
+            seconds--;
+            if (seconds <= 0) {
+                clearInterval(countdownInterval);
+                timerEl.innerHTML = formatCountdown(0);
+            } else {
+                timerEl.innerHTML = formatCountdown(seconds);
+            }
+        }, 1000);
+    }
+
     // Modal functions
     function renderModal(data) {
         const modalContent = document.getElementById('modalContent');
@@ -380,19 +427,18 @@
                 }
 
                 paymentHtml = `
-                    <div class="payment-section">
-                        <h4><i class="fas fa-university"></i> Thông tin chuyển khoản</h4>
-                        ${paymentInfo.bankName ? `<div class="info-row"><span>Ngân hàng:</span><strong>${paymentInfo.bankName}</strong></div>` : ''}
-                        ${paymentInfo.accountNo ? `<div class="info-row"><span>Số TK:</span><code onclick="copyText('${paymentInfo.accountNo}')">${paymentInfo.accountNo} <i class="fas fa-copy"></i></code></div>` : ''}
-                        ${paymentInfo.accountName ? `<div class="info-row"><span>Tên TK:</span><strong>${paymentInfo.accountName}</strong></div>` : ''}
-                        <div class="info-row"><span>Số tiền:</span><strong class="amount" onclick="copyText('${parseInt(o.amount)}')">${parseInt(o.amount).toLocaleString()} ${o.fiatUnit} <i class="fas fa-copy"></i></strong></div>
-                        <div class="info-row"><span>Nội dung:</span><code onclick="copyText('${memo}')">${memo} <i class="fas fa-copy"></i></code></div>
-                        ${qrUrl ? `
-                            <div class="qr-section">
-                                <img src="${qrUrl}" alt="QR Code">
-                            </div>
-                        ` : ''}
-                    </div>
+                    <h4 style="margin-top: 1rem; margin-bottom: 0.5rem;"><i class="fas fa-university"></i> Thông tin chuyển khoản</h4>
+                    ${qrUrl ? `
+                        <div style="text-align: center; margin: 0.5rem 0 1rem;">
+                            <img src="${qrUrl}" alt="QR Code" style="width: 100%; max-width: 400px; border-radius: 8px;">
+                        </div>
+                    ` : ''}
+                    <table style="width: 100%; border-collapse: collapse; font-size: 0.9rem;">
+                        ${paymentInfo.bankName ? `<tr><td style="padding: 0.4rem 0; color: #6b7280; width: 90px;">Ngân hàng:</td><td style="padding: 0.4rem 0; text-align: right;"><strong>${paymentInfo.bankName}</strong></td></tr>` : ''}
+                        ${paymentInfo.accountNo ? `<tr><td style="padding: 0.4rem 0; color: #6b7280;">Số TK:</td><td style="padding: 0.4rem 0; text-align: right;"><code onclick="copyText('${paymentInfo.accountNo}')" style="cursor:pointer;">${paymentInfo.accountNo} <i class="fas fa-copy"></i></code></td></tr>` : ''}
+                        <tr><td style="padding: 0.4rem 0; color: #6b7280;">Số tiền:</td><td style="padding: 0.4rem 0; text-align: right;"><strong onclick="copyText('${parseInt(o.amount)}')" style="cursor:pointer;">${parseInt(o.amount).toLocaleString()} ${o.fiatUnit} <i class="fas fa-copy"></i></strong></td></tr>
+                        <tr><td style="padding: 0.4rem 0; color: #6b7280;">Nội dung:</td><td style="padding: 0.4rem 0; text-align: right;"><code onclick="copyText('${memo}')" style="cursor:pointer;">${memo} <i class="fas fa-copy"></i></code></td></tr>
+                    </table>
                 `;
             }
 
@@ -406,13 +452,16 @@
                 </div>
                 <div class="modal-body">
                     <div class="info-grid">
-                        <div class="info-row"><span>Loại:</span><span class="badge ${o.tradeType == 1 ? 'badge-success' : 'badge-info'}">${o.tradeTypeDisplay}</span></div>
-                        <div class="info-row"><span>Trạng thái:</span><span class="badge">${o.statusDisplay}</span></div>
-                        <div class="info-row"><span>Số lượng:</span><strong>${o.number} ${o.asset}</strong></div>
-                        <div class="info-row"><span>Giá:</span><strong>${parseFloat(o.price).toLocaleString()} ${o.fiatUnit}</strong></div>
-                        <div class="info-row"><span>Tổng tiền:</span><strong class="total">${parseInt(o.amount).toLocaleString()} ${o.fiatUnit}</strong></div>
-                        ${o.buyerNickname ? `<div class="info-row"><span>Người mua:</span><strong>${o.buyerNickname}</strong></div>` : ''}
-                        ${o.sellerNickname ? `<div class="info-row"><span>Người bán:</span><strong>${o.sellerNickname}</strong></div>` : ''}
+                        ${o.status == 1 && o.remainingExpirySeconds > 0 ? `
+                        <div class="info-row countdown-row">
+                            <span>⏱ Còn lại:</span>
+                            <span id="countdown-timer" class="countdown-timer" data-seconds="${o.remainingExpirySeconds}">
+                                ${formatCountdown(o.remainingExpirySeconds)}
+                            </span>
+                        </div>
+                        ` : ''}
+                        ${o.buyerNickname ? `<div class="info-row"><span>👤 Người mua:</span><strong>${o.buyerNickname}</strong></div>` : ''}
+                        ${o.sellerNickname ? `<div class="info-row"><span>👤 Người bán:</span><strong>${o.sellerNickname}</strong></div>` : ''}
                     </div>
                     ${paymentHtml}
                     
@@ -442,6 +491,7 @@
             .then(r => r.json())
             .then(data => {
                 renderModal(data);
+                startCountdownTimer();
             })
             .catch(err => {
                 modalContent.innerHTML = `<div class="error">Lỗi kết nối: ${err}</div>`;

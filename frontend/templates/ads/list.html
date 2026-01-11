@@ -59,14 +59,45 @@
         -ms-transform: translateX(26px);
         transform: translateX(26px);
     }
+
+    /* Mobile specific */
+    @media screen and (max-width: 768px) {
+        .card {
+            overflow-x: hidden;
+        }
+        
+        .filter-section {
+            flex-direction: column;
+            align-items: stretch !important;
+        }
+        
+        .filter-form {
+            width: 100%;
+        }
+        
+        .filter-form select {
+            width: 100% !important;
+            max-width: none !important;
+        }
+        
+        .filter-section > div {
+            width: 100%;
+            justify-content: space-between;
+        }
+        
+        .filter-section a {
+            width: 100%;
+            justify-content: center;
+        }
+    }
 </style>
 <div class="card">
     <!-- Filter -->
     <div class="filter-section"
-        style="margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center;">
-        <form method="get" class="filter-form" style="display: flex; gap: 10px; align-items: center;">
+        style="margin-bottom: 20px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;">
+        <form method="get" class="filter-form" style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap; flex: 1; min-width: 0;">
             <select name="account" class="form-select" onchange="this.form.submit()"
-                style="padding: 8px; border-radius: 4px; border: 1px solid #ddd;">
+                style="padding: 8px; border-radius: 4px; border: 1px solid #ddd; max-width: 200px; flex: 1;">
                 <option value="">-- Tất cả tài khoản --</option>
                 {% for acc in accounts %}
                 {% if selected_account|stringformat:"s" == acc.id|stringformat:"s" %}
@@ -77,16 +108,16 @@
                 {% endfor %}
             </select>
         </form>
-        <div style="display: flex; gap: 10px; align-items: center;">
-            <input type="text" id="searchInput" class="form-input" style="padding: 8px; border-radius: 4px; border: 1px solid #ddd; width: 200px;" placeholder="Tìm mã QC..." value="{{ search_query|default:'' }}">
+        <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+            <input type="text" id="searchInput" class="form-input" style="padding: 8px; border-radius: 4px; border: 1px solid #ddd; width: 150px; min-width: 100px;" placeholder="Tìm mã QC..." value="{{ search_query|default:'' }}">
             <button type="button" onclick="applySearch()" style="background: #1a1a1a; color: white; padding: 8px 12px; border-radius: 4px; border: none; cursor: pointer;">
                 <i class="fas fa-search"></i>
             </button>
+            <a href="#" onclick="openModal(); return false;"
+                style="background: #2563eb; color: white; padding: 8px 16px; border-radius: 4px; text-decoration: none; display: flex; align-items: center; gap: 8px; font-weight: 500; white-space: nowrap;">
+                <i class="fas fa-plus"></i> <span class="btn-text">Thêm quảng cáo</span>
+            </a>
         </div>
-        <a href="#" onclick="openModal(); return false;"
-            style="background: #2563eb; color: white; padding: 8px 16px; border-radius: 4px; text-decoration: none; display: flex; align-items: center; gap: 8px; font-weight: 500;">
-            <i class="fas fa-plus"></i> Thêm quảng cáo
-        </a>
     </div>
 
     <!-- Table -->

@@ -39,6 +39,6 @@ func main() {
 	log.Println("Database connected successfully")
 
 	// Start price updater worker
-	updater := worker.NewPriceUpdater(cfg, db)
+	updater := worker.NewPriceUpdater(cfg, *configPath, db)
 	updater.Run()
 }

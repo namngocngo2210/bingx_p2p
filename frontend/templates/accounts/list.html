@@ -105,6 +105,28 @@
     </form>
 </div>
 
+<!-- Config JSON Editor -->
+<div class="card" style="margin-top: 2rem;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+        <h3 style="margin: 0; font-size: 1rem;">Backend Config (config.json)</h3>
+        <div style="display: flex; gap: 0.5rem;">
+            <button type="button" class="btn btn-secondary" onclick="loadConfig()">
+                <i class="fas fa-sync"></i> Tải lại
+            </button>
+            <button type="button" class="btn btn-primary" onclick="saveConfig()">
+                <i class="fas fa-save"></i> Lưu config
+            </button>
+        </div>
+    </div>
+    <div id="configStatus" style="margin-bottom: 0.5rem;"></div>
+    <textarea id="configEditor" 
+        style="width: 100%; min-height: 400px; font-family: monospace; font-size: 0.875rem; padding: 1rem; border: 1px solid #d1d5db; border-radius: 0.375rem; background: #f9fafb; resize: vertical;"
+        placeholder="Đang tải config..."></textarea>
+    <small style="display:block; margin-top:0.5rem; color:#6b7280;">
+        <i class="fas fa-info-circle"></i> Config này dùng cho backend Golang. Sau khi lưu, cần restart backend để áp dụng.
+    </small>
+</div>
+
 <style>
     .btn {
         display: inline-flex;
@@ -360,5 +382,66 @@
     document.getElementById('deleteModal').addEventListener('click', function(e) {
         if (e.target === this) closeDeleteModal();
     });
+
+    // ========== Config JSON Editor ==========
+    const configEditor = document.getElementById('configEditor');
+    const configStatus = document.getElementById('configStatus');
+
+    function showStatus(msg, isError = false) {
+        configStatus.innerHTML = `<span style="color: ${isError ? '#dc2626' : '#16a34a'}; font-size: 0.875rem;">${msg}</span>`;
+        setTimeout(() => configStatus.innerHTML = '', 3000);
+    }
+
+    function loadConfig() {
+        configEditor.value = 'Đang tải...';
+        fetch('/accounts/api/config/')
+            .then(r => r.json())
+            .then(data => {
+                if (data.success) {
+                    configEditor.value = JSON.stringify(data.config, null, 4);
+                    showStatus('✓ Đã tải config thành công');
+                } else {
+                    configEditor.value = '';
+                    showStatus('✗ ' + (data.error || 'Lỗi tải config'), true);
+                }
+            })
+            .catch(err => {
+                configEditor.value = '';
+                showStatus('✗ Lỗi kết nối: ' + err.message, true);
+            });
+    }
+
+    function saveConfig() {
+        let config;
+        try {
+            config = JSON.parse(configEditor.value);
+        } catch (e) {
+            showStatus('✗ JSON không hợp lệ: ' + e.message, true);
+            return;
+        }
+
+        fetch('/accounts/api/config/save/', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': '{{ csrf_token }}'
+            },
+            body: JSON.stringify({ config: config })
+        })
+        .then(r => r.json())
+        .then(data => {
+            if (data.success) {
+                showStatus('✓ ' + data.message);
+            } else {
+                showStatus('✗ ' + (data.error || 'Lỗi lưu config'), true);
+            }
+        })
+        .catch(err => {
+            showStatus('✗ Lỗi kết nối: ' + err.message, true);
+        });
+    }
+
+    // Auto load config on page load
+    loadConfig();
 </script>
 {% endblock %}

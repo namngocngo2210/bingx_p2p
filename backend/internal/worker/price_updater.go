@@ -16,18 +16,20 @@ import (
 )
 
 type PriceUpdater struct {
-	cfg     *config.Config
-	db      *services.DatabaseService
-	binance *services.BinanceService
-	bingx   *services.BingxService
+	cfg        *config.Config
+	configPath string
+	db         *services.DatabaseService
+	binance    *services.BinanceService
+	bingx      *services.BingxService
 }
 
-func NewPriceUpdater(cfg *config.Config, db *services.DatabaseService) *PriceUpdater {
+func NewPriceUpdater(cfg *config.Config, configPath string, db *services.DatabaseService) *PriceUpdater {
 	return &PriceUpdater{
-		cfg:     cfg,
-		db:      db,
-		binance: services.NewBinanceService(),
-		bingx:   services.NewBingxService(cfg.BingxMarketApiKey, cfg.BingxMarketSecretKey),
+		cfg:        cfg,
+		configPath: configPath,
+		db:         db,
+		binance:    services.NewBinanceService(),
+		bingx:      services.NewBingxService(cfg.BingxMarketApiKey, cfg.BingxMarketSecretKey),
 	}
 }
 
@@ -37,6 +39,15 @@ func (w *PriceUpdater) Run() {
 
 	for {
 		start := time.Now()
+
+		// Reload config mỗi loop
+		if newCfg, err := config.LoadConfig(w.configPath); err == nil {
+			w.cfg = newCfg
+			// Update bingx service with new API keys if changed
+			w.bingx = services.NewBingxService(newCfg.BingxMarketApiKey, newCfg.BingxMarketSecretKey)
+		} else {
+			log.Printf("[WARN] Failed to reload config: %v", err)
+		}
 
 		if err := w.processOnce(); err != nil {
 			log.Printf("Error processing: %v", err)
