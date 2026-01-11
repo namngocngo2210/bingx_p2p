@@ -60,13 +60,15 @@ def order_list(request):
     # Pre-format fields to match API logic
     for o in page_obj:
         o.formatted_price = '{:,.0f}'.format(o.price) if o.price else '0'
-        o.formatted_amount_token = '{:,.2f}'.format(o.amount_token) if o.amount_token else '0'
-        o.formatted_amount_fiat = '{:,.0f}'.format(o.amount_fiat) if o.amount_fiat else '0'
-        
         # Get detail info safely
         detail = o.order_detail or {}
         o.seller_nickname = detail.get('sellerInfo', {}).get('nickname', '') or detail.get('sellerNickname', '')
-        o.remaining_seconds = detail.get('remainingOrderExpirySeconds', 0)
+        
+        # Lấy trực tiếp từ API detail
+        try:
+            o.remaining_seconds = int(detail.get('remainingOrderExpirySeconds', 0))
+        except:
+            o.remaining_seconds = 0
     
     context = {
         'page_obj': page_obj,
@@ -106,6 +108,12 @@ def order_list_api(request):
     data = []
     for o in page_obj:
         detail = o.order_detail or {}
+        
+        try:
+            remaining_seconds = int(detail.get('remainingOrderExpirySeconds', 0))
+        except:
+            remaining_seconds = 0
+            
         data.append({
             'id': str(o.id),
             'exchange_order_id': str(o.exchange_order_id),
@@ -123,7 +131,7 @@ def order_list_api(request):
             'amount_fiat': '{:,.0f}'.format(o.amount_fiat) if o.amount_fiat else '0',
             'created_at_exchange': o.created_at_exchange.strftime('%d/%m/%Y %H:%M') if o.created_at_exchange else '',
             'seller_nickname': detail.get('sellerInfo', {}).get('nickname', '') or detail.get('sellerNickname', ''),
-            'remaining_seconds': detail.get('remainingOrderExpirySeconds', 0),
+            'remaining_seconds': remaining_seconds,
         })
     
     return JsonResponse({'orders': data})

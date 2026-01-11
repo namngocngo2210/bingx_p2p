@@ -160,29 +160,39 @@ class Command(BaseCommand):
                     # Cập nhật status nếu khác
                     update_fields = []
                     if existing_order.status != new_status:
+                        self.stdout.write(f'  - Order {exchange_order_id} status changed: {existing_order.status} -> {new_status}')
                         existing_order.status = new_status
                         update_fields.append('status')
                     
-                    # Luôn cập nhật order_detail
-                    order_detail = self.fetch_order_detail(account, exchange_order_id)
-                    if order_detail:
-                        existing_order.order_detail = order_detail
-                        update_fields.append('order_detail')
+                    # Cập nhật detail cho các lệnh chưa kết thúc (1, 4, 6) hoặc nếu chưa có detail
+                    if new_status in [1, 4, 6] or not existing_order.order_detail:
+                        order_detail = self.fetch_order_detail(account, exchange_order_id)
+                        if order_detail:
+                            existing_order.order_detail = order_detail
+                            update_fields.append('order_detail')
+                            update_fields.append('updated_at')
+                            existing_order.updated_at = timezone.now()
+                        else:
+                            self.stdout.write(self.style.WARNING(f'    - Không lấy được detail cho {exchange_order_id} (có thể bị rate limit)'))
                     
                     if update_fields:
                         existing_order.save(update_fields=update_fields)
+                        self.stdout.write(f'  - Updated order {exchange_order_id} (fields: {update_fields})')
                 else:
-                    # Fetch order detail từ API
+                    # Fetch order detail từ API cho order mới
                     order_detail = self.fetch_order_detail(account, exchange_order_id)
+                    if not order_detail:
+                        self.stdout.write(self.style.WARNING(f'    - Không lấy được detail cho order mới {exchange_order_id}'))
                     
                     # Tạo mới order
                     create_time = order_data.get('createTime') or order_data.get('createdTime')
                     created_at_exchange = None
                     if create_time:
-                        if isinstance(create_time, (int, float)):
-                            created_at_exchange = datetime.fromtimestamp(
-                                create_time / 1000, tz=timezone.utc
-                            )
+                        if isinstance(create_time, (int, float, str)):
+                            try:
+                                created_at_exchange = datetime.fromtimestamp(int(create_time) / 1000, tz=timezone.utc)
+                            except:
+                                pass
                     
                     Order.objects.create(
                         exchange_order_id=exchange_order_id,
@@ -200,6 +210,7 @@ class Command(BaseCommand):
                         payment_method_info=order_data.get('paymentInfo') or order_data.get('paymentMethod', {}),
                         order_detail=order_detail,
                     )
+                    self.stdout.write(self.style.SUCCESS(f'  + Created new order {exchange_order_id}'))
             except Exception as e:
                 self.stdout.write(self.style.WARNING(f'    Lỗi lưu order: {e}'))
 
@@ -213,7 +224,7 @@ class Command(BaseCommand):
             endpoint = '/openApi/p2p/v1/order/detail'
             
             params = {
-                'orderNo': order_no,
+                'orderNo': str(order_no),
                 'timestamp': int(time.time() * 1000),
             }
             
@@ -232,6 +243,10 @@ class Command(BaseCommand):
                 data = response.json()
                 if data.get('code') == 0:
                     return data.get('data', {})
+                else:
+                    self.stdout.write(self.style.WARNING(f'      API Error {order_no}: {data.get("msg")} (code: {data.get("code")})'))
+            else:
+                self.stdout.write(self.style.WARNING(f'      HTTP Error {order_no}: {response.status_code}'))
             
             return {}
         except Exception as e:

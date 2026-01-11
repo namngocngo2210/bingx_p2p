@@ -92,30 +92,44 @@
     }
 </style>
 <div class="card">
-    <!-- Filter -->
-    <div class="filter-section"
-        style="margin-bottom: 20px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;">
-        <form method="get" class="filter-form" style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap; flex: 1; min-width: 0;">
-            <select name="account" class="form-select" onchange="this.form.submit()"
-                style="padding: 8px; border-radius: 4px; border: 1px solid #ddd; max-width: 200px; flex: 1;">
-                <option value="">-- Tất cả tài khoản --</option>
-                {% for acc in accounts %}
-                {% if selected_account|stringformat:"s" == acc.id|stringformat:"s" %}
-                <option value="{{ acc.id }}" selected>{{ acc.label }} ({{ acc.api_key|slice:":10" }}...)</option>
-                {% else %}
-                <option value="{{ acc.id }}">{{ acc.label }} ({{ acc.api_key|slice:":10" }}...)</option>
-                {% endif %}
-                {% endfor %}
-            </select>
-        </form>
-        <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
-            <input type="text" id="searchInput" class="form-input" style="padding: 8px; border-radius: 4px; border: 1px solid #ddd; width: 150px; min-width: 100px;" placeholder="Tìm mã QC..." value="{{ search_query|default:'' }}">
-            <button type="button" onclick="applySearch()" style="background: #1a1a1a; color: white; padding: 8px 12px; border-radius: 4px; border: none; cursor: pointer;">
-                <i class="fas fa-search"></i>
-            </button>
+    <!-- Filter Section -->
+    <div class="filter-section" style="margin-bottom: 25px; background: #fff; padding: 15px; border-radius: 12px; border: 1px solid #f1f5f9; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 15px; box-shadow: 0 1px 3px rgba(0,0,0,0.02);">
+        <div style="display: flex; align-items: center; gap: 15px; flex-wrap: wrap; flex: 1;">
+            <!-- Account Filter -->
+            <form method="get" class="filter-form" style="margin: 0; display: flex; align-items: center;">
+                <select name="account" class="form-select" onchange="this.form.submit()"
+                    style="padding: 9px 12px; border-radius: 8px; border: 1px solid #e2e8f0; font-size: 0.95em; min-width: 200px; cursor: pointer; background-color: #f8fafc;">
+                    <option value="">-- Tất cả tài khoản --</option>
+                    {% for acc in accounts %}
+                    <option value="{{ acc.id }}" {% if selected_account|stringformat:"s" == acc.id|stringformat:"s" %}selected{% endif %}>
+                        {{ acc.label }} ({{ acc.platform.name }})
+                    </option>
+                    {% endfor %}
+                </select>
+            </form>
+
+            <!-- Auto Refresh Toggle -->
+            <div style="display: flex; align-items: center; gap: 10px; background: #f1f5f9; padding: 7px 12px; border-radius: 8px; border: 1px solid #e2e8f0; transition: all 0.2s;">
+                <input type="checkbox" id="autoRefresh" style="width: 18px; height: 18px; cursor: pointer; accent-color: #2563eb;">
+                <label for="autoRefresh" style="cursor: pointer; font-weight: 500; color: #475569; font-size: 0.9em; user-select: none;">Tự động làm mới (10s)</label>
+                <span id="lastUpdate" style="color: #94a3b8; font-size: 0.85em; border-left: 1px solid #cbd5e1; padding-left: 10px; min-width: 90px;"></span>
+            </div>
+        </div>
+
+        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+            <!-- Search Box -->
+            <div style="position: relative; display: flex; align-items: center;">
+                <input type="text" id="searchInput" class="form-input" style="padding: 9px 12px 9px 36px; border-radius: 8px; border: 1px solid #e2e8f0; width: 220px; font-size: 0.95em; outline: none; transition: border-color 0.2s;" placeholder="Tìm theo mã QC..." value="{{ search_query|default:'' }}">
+                <i class="fas fa-search" style="position: absolute; left: 12px; color: #94a3b8; font-size: 0.9em;"></i>
+                <button type="button" onclick="applySearch()" style="position: absolute; right: 4px; background: #334155; color: white; padding: 5px 10px; border-radius: 6px; border: none; cursor: pointer; font-size: 0.85em; font-weight: 500;">
+                    Lọc
+                </button>
+            </div>
+
+            <!-- Create Button -->
             <a href="#" onclick="openModal(); return false;"
-                style="background: #2563eb; color: white; padding: 8px 16px; border-radius: 4px; text-decoration: none; display: flex; align-items: center; gap: 8px; font-weight: 500; white-space: nowrap;">
-                <i class="fas fa-plus"></i> <span class="btn-text">Thêm quảng cáo</span>
+                style="background: #2563eb; color: white; padding: 10px 20px; border-radius: 8px; text-decoration: none; display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 0.95em; box-shadow: 0 4px 6px -1px rgba(37, 99, 235, 0.2); transition: all 0.2s;">
+                <i class="fas fa-plus-circle"></i> <span>Thêm quảng cáo</span>
             </a>
         </div>
     </div>
@@ -135,7 +149,7 @@
                     <th style="padding: 12px; text-align: center;">Hành động</th>
                 </tr>
             </thead>
-            <tbody>
+            <tbody id="adsBody">
                 {% for ad in ads %}
                 <tr style="border-bottom: 1px solid #eee;">
                     <td data-label="Mã QC" style="padding: 12px; text-align: center;">{{ ad.advert_no|unlocalize }}</td>
@@ -156,7 +170,7 @@
                         </div>
                     </td>
                     <td data-label="Giá" style="padding: 12px; text-align: center; font-weight: 600;">
-                        {{ ad.price|intcomma }} VND
+                        {{ ad.price|floatformat:0|intcomma }} VND
                     </td>
                     <td data-label="Step" style="padding: 12px; text-align: center; color: #6b7280;">
                         <div style="display: flex; align-items: center; justify-content: center; gap: 5px;">
@@ -274,6 +288,198 @@
         document.getElementById('createAdModal').style.display = 'none';
     }
     
+    // Auto Refresh Logic
+    let autoRefreshInterval = null;
+    const autoRefreshCheckbox = document.getElementById('autoRefresh');
+    const lastUpdateSpan = document.getElementById('lastUpdate');
+
+    async function refreshAds() {
+        const accountSelect = document.querySelector('select[name="account"]');
+        const account = accountSelect ? accountSelect.value : '';
+        const search = document.getElementById('searchInput').value.trim();
+        
+        const params = new URLSearchParams();
+        if (account) params.set('account', account);
+        if (search) params.set('search', search);
+
+        try {
+            const response = await fetch('{% url "ads:api_list" %}?' + params.toString());
+            const data = await response.json();
+            
+            if (data.success) {
+                const tbody = document.getElementById('adsBody');
+                if (data.ads.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: #6b7280; padding: 2rem;">Chưa có quảng cáo nào.</td></tr>';
+                } else {
+                    tbody.innerHTML = data.ads.map(ad => `
+                        <tr style="border-bottom: 1px solid #eee;">
+                            <td data-label="Mã QC" style="padding: 12px; text-align: center;">${ad.advert_no}</td>
+                            <td data-label="Tài khoản" style="padding: 12px; text-align: center;">
+                                <span class="badge" style="background: #f3f4f6; color: #374151; padding: 4px 8px; border-radius: 4px; font-size: 0.85em;">
+                                    ${ad.account_label}
+                                </span>
+                            </td>
+                            <td data-label="Loại" style="padding: 12px; text-align: center;">
+                                <div style="display: flex; align-items: center; justify-content: center; gap: 5px;">
+                                    <select class="trade-type-select form-select" data-id="${ad.id}"
+                                        style="padding: 4px; border: 1px solid #ddd; border-radius: 4px; font-weight: 600; font-size: 0.9em; ${ad.trade_type == 1 ? 'color: #10b981; border-color: #10b981;' : 'color: #ef4444; border-color: #ef4444;'}">
+                                        <option value="1" ${ad.trade_type == 1 ? 'selected' : ''} style="color: #10b981; font-weight: 600;">MUA</option>
+                                        <option value="2" ${ad.trade_type == 2 ? 'selected' : ''} style="color: #ef4444; font-weight: 600;">BÁN</option>
+                                    </select>
+                                    <span class="status-icon"></span>
+                                </div>
+                            </td>
+                            <td data-label="Giá" style="padding: 12px; text-align: center; font-weight: 600;">
+                                ${ad.price_formatted} VND
+                            </td>
+                            <td data-label="Step" style="padding: 12px; text-align: center; color: #6b7280;">
+                                <div style="display: flex; align-items: center; justify-content: center; gap: 5px;">
+                                    <input type="number" step="1" class="step-input" data-id="${ad.id}"
+                                        value="${Math.round(ad.price_step)}"
+                                        style="width: 80px; text-align: center; padding: 4px; border: 1px solid #ddd; border-radius: 4px;">
+                                    <span class="status-icon"></span>
+                                </div>
+                            </td>
+                            <td data-label="Trạng thái" style="padding: 12px; display: flex; align-items: center; justify-content: center;">
+                                <label class="switch">
+                                    <input type="checkbox" class="status-toggle-checkbox" data-id="${ad.id}" ${ad.status == 1 ? 'checked' : ''}>
+                                    <span class="slider"></span>
+                                </label>
+                            </td>
+                            <td data-label="Hành động" style="padding: 12px; text-align: center;">
+                                <button onclick="deleteAd(${ad.id})"
+                                    style="background: #fee2e2; color: #b91c1c; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer;"
+                                    title="Xóa quảng cáo">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </td>
+                        </tr>
+                    `).join('');
+                }
+                lastUpdateSpan.textContent = 'Cập nhật: ' + new Date().toLocaleTimeString();
+            }
+        } catch (err) {
+            console.error('Refresh error:', err);
+        }
+    }
+
+    function startAutoRefresh() {
+        if (autoRefreshInterval) clearInterval(autoRefreshInterval);
+        autoRefreshInterval = setInterval(refreshAds, 10000); // 10 seconds
+    }
+
+    function stopAutoRefresh() {
+        if (autoRefreshInterval) clearInterval(autoRefreshInterval);
+        autoRefreshInterval = null;
+    }
+
+    autoRefreshCheckbox.addEventListener('change', function() {
+        if (this.checked) {
+            localStorage.setItem('ads_auto_refresh', 'true');
+            startAutoRefresh();
+        } else {
+            localStorage.setItem('ads_auto_refresh', 'false');
+            stopAutoRefresh();
+        }
+    });
+
+    // Restore auto refresh state
+    if (localStorage.getItem('ads_auto_refresh') === 'true') {
+        autoRefreshCheckbox.checked = true;
+        startAutoRefresh();
+    }
+
+    // Event Delegation for Inline Edits
+    const adsBody = document.getElementById('adsBody');
+
+    adsBody.addEventListener('change', async function(e) {
+        const target = e.target;
+        
+        // Handle Step Input
+        if (target.classList.contains('step-input')) {
+            const adId = target.dataset.id;
+            const newStep = parseFloat(target.value);
+            const statusSpan = target.nextElementSibling;
+            statusSpan.innerHTML = '<i class="fas fa-spinner fa-spin" style="color: #6b7280;"></i>';
+
+            try {
+                const response = await fetch(`/ads/${adId}/update-step/`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' },
+                    body: JSON.stringify({ step: newStep })
+                });
+                const result = await response.json();
+                if (result.success) {
+                    statusSpan.innerHTML = '<i class="fas fa-check" style="color: #10b981;"></i>';
+                    setTimeout(() => { statusSpan.innerHTML = ''; }, 2000);
+                } else {
+                    statusSpan.innerHTML = '<i class="fas fa-times" style="color: #ef4444;" title="' + result.error + '"></i>';
+                    alert('Lỗi: ' + result.error);
+                }
+            } catch (error) {
+                statusSpan.innerHTML = '<i class="fas fa-times" style="color: #ef4444;"></i>';
+                alert('Có lỗi xảy ra khi cập nhật');
+            }
+        }
+
+        // Handle Trade Type Select
+        if (target.classList.contains('trade-type-select')) {
+            const adId = target.dataset.id;
+            const newType = parseInt(target.value);
+            const statusSpan = target.nextElementSibling;
+            statusSpan.innerHTML = '<i class="fas fa-spinner fa-spin" style="color: #6b7280;"></i>';
+            target.disabled = true;
+
+            try {
+                const response = await fetch(`/ads/${adId}/update-trade-type/`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' },
+                    body: JSON.stringify({ trade_type: newType })
+                });
+                const result = await response.json();
+                if (result.success) {
+                    statusSpan.innerHTML = '<i class="fas fa-check" style="color: #10b981;"></i>';
+                    setTimeout(() => { statusSpan.innerHTML = ''; }, 2000);
+                    target.style.color = newType === 1 ? '#10b981' : '#ef4444';
+                    target.style.borderColor = newType === 1 ? '#10b981' : '#ef4444';
+                } else {
+                    statusSpan.innerHTML = '<i class="fas fa-times" style="color: #ef4444;" title="' + result.error + '"></i>';
+                    alert('Lỗi: ' + result.error);
+                }
+            } catch (error) {
+                statusSpan.innerHTML = '<i class="fas fa-times" style="color: #ef4444;"></i>';
+                alert('Có lỗi xảy ra khi cập nhật');
+            } finally { target.disabled = false; }
+        }
+
+        // Handle Status Toggle
+        if (target.classList.contains('status-toggle-checkbox')) {
+            const adId = target.dataset.id;
+            const isChecked = target.checked;
+            target.disabled = true;
+
+            try {
+                const response = await fetch(`/ads/${adId}/toggle-status/`, {
+                    method: 'POST',
+                    headers: { 'X-CSRFToken': '{{ csrf_token }}', 'Content-Type': 'application/json' }
+                });
+                const data = await response.json();
+                if (data.success) {
+                    const newStatus = data.new_status;
+                    if ((newStatus === 1 && !isChecked) || (newStatus === 0 && isChecked)) {
+                        target.checked = (newStatus === 1);
+                    }
+                } else {
+                    alert('Lỗi: ' + (data.error || 'Unknown'));
+                    target.checked = !isChecked;
+                }
+            } catch (error) {
+                alert('Lỗi kết nối');
+                target.checked = !isChecked;
+            } finally { target.disabled = false; }
+        }
+    });
+
     function applySearch() {
         const search = document.getElementById('searchInput').value.trim();
         const accountSelect = document.querySelector('select[name="account"]');
@@ -281,7 +487,12 @@
         const params = new URLSearchParams();
         if (account) params.set('account', account);
         if (search) params.set('search', search);
-        window.location.href = '{% url "ads:list" %}?' + params.toString();
+        // We can either reload or just trigger a refresh
+        // To make it feel better, let's just trigger refreshAds
+        refreshAds();
+        // Update URL without reload for future F5
+        const newUrl = window.location.pathname + '?' + params.toString();
+        window.history.pushState({path: newUrl}, '', newUrl);
     }
 
     // Close when click outside
@@ -310,7 +521,6 @@
         btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Đang xử lý...';
         btn.disabled = true;
 
-        // Clear errors
         const errDiv = document.getElementById('formErrors');
         errDiv.style.display = 'none';
         errDiv.innerHTML = '';
@@ -321,16 +531,13 @@
             const response = await fetch(this.action, {
                 method: 'POST',
                 body: formData,
-                headers: {
-                    'X-Requested-With': 'XMLHttpRequest'
-                }
+                headers: { 'X-Requested-With': 'XMLHttpRequest' }
             });
             const data = await response.json();
 
             if (data.success) {
                 window.location.reload();
             } else {
-                // Show errors
                 let msg = '';
                 if (data.errors) {
                     for (const [key, errors] of Object.entries(data.errors)) {
@@ -341,8 +548,6 @@
                 }
                 errDiv.innerHTML = msg;
                 errDiv.style.display = 'block';
-
-                // Re-enable button if error
                 isSubmitting = false;
                 btn.innerHTML = originalText;
                 btn.disabled = false;
@@ -350,146 +555,10 @@
         } catch (error) {
             console.error(error);
             alert('Có lỗi kết nối xảy ra');
-
-            // Re-enable button if error
             isSubmitting = false;
             btn.innerHTML = originalText;
             btn.disabled = false;
         }
-    });
-
-    // Inline Edit Step
-    document.querySelectorAll('.step-input').forEach(input => {
-        input.addEventListener('change', async function () {
-            const adId = this.dataset.id;
-            const newStep = parseFloat(this.value);
-            const statusSpan = this.nextElementSibling;
-
-            statusSpan.innerHTML = '<i class="fas fa-spinner fa-spin" style="color: #6b7280;"></i>';
-
-            try {
-                const response = await fetch(`/ads/${adId}/update-step/`, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRFToken': '{{ csrf_token }}'
-                    },
-                    body: JSON.stringify({ step: newStep })
-                });
-
-                const result = await response.json();
-
-                if (result.success) {
-                    statusSpan.innerHTML = '<i class="fas fa-check" style="color: #10b981;"></i>';
-                    setTimeout(() => { statusSpan.innerHTML = ''; }, 2000);
-                } else {
-                    statusSpan.innerHTML = '<i class="fas fa-times" style="color: #ef4444;" title="' + result.error + '"></i>';
-                    alert('Lỗi: ' + result.error);
-                }
-            } catch (error) {
-                statusSpan.innerHTML = '<i class="fas fa-times" style="color: #ef4444;"></i>';
-                console.error('Error:', error);
-                alert('Có lỗi xảy ra khi cập nhật');
-            }
-        });
-    });
-
-    // Inline Edit Trade Type
-    document.querySelectorAll('.trade-type-select').forEach(select => {
-        select.addEventListener('change', async function () {
-            const adId = this.dataset.id;
-            const newType = parseInt(this.value);
-            const statusSpan = this.nextElementSibling;
-            const self = this;
-
-            statusSpan.innerHTML = '<i class="fas fa-spinner fa-spin" style="color: #6b7280;"></i>';
-            this.disabled = true;
-
-            try {
-                const response = await fetch(`/ads/${adId}/update-trade-type/`, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRFToken': '{{ csrf_token }}'
-                    },
-                    body: JSON.stringify({ trade_type: newType })
-                });
-
-                const result = await response.json();
-
-                if (result.success) {
-                    statusSpan.innerHTML = '<i class="fas fa-check" style="color: #10b981;"></i>';
-                    setTimeout(() => { statusSpan.innerHTML = ''; }, 2000);
-                    
-                    // Update color style
-                    if (newType === 1) { // MUA
-                        self.style.color = '#10b981';
-                        self.style.borderColor = '#10b981';
-                    } else { // BÁN
-                        self.style.color = '#ef4444';
-                        self.style.borderColor = '#ef4444';
-                    }
-                } else {
-                    statusSpan.innerHTML = '<i class="fas fa-times" style="color: #ef4444;" title="' + result.error + '"></i>';
-                    alert('Lỗi: ' + result.error);
-                }
-            } catch (error) {
-                statusSpan.innerHTML = '<i class="fas fa-times" style="color: #ef4444;"></i>';
-                console.error('Error:', error);
-                alert('Có lỗi xảy ra khi cập nhật');
-            } finally {
-                this.disabled = false;
-            }
-        });
-    });
-
-    // Toggle Status Logic (Checkbox)
-    document.querySelectorAll('.status-toggle-checkbox').forEach(input => {
-        input.addEventListener('change', async function () {
-            const adId = this.dataset.id;
-            const isChecked = this.checked;
-
-            // Disable input while processing
-            this.disabled = true;
-            // Optional: add loading style to slider if needed, but keeping it simple is better
-
-            try {
-                // Determine new status based on checkbox state
-                // If checked -> sending request to toggle. Backend toggles current status.
-                // Wait, backend logic is "toggle". So if we send request, it flips.
-                // It's safer to rely on backend return or send desired status?
-                // Backend: ad.status = 0 if ad.status == 1 else 1.
-                // Frontend: Checkbox just flipped.
-
-                const response = await fetch(`/ads/${adId}/toggle-status/`, {
-                    method: 'POST',
-                    headers: {
-                        'X-CSRFToken': '{{ csrf_token }}',
-                        'Content-Type': 'application/json'
-                    }
-                });
-                const data = await response.json();
-
-                if (data.success) {
-                    // Update dataset if needed, or just leave it since checkbox is already updated visually
-                    // Verify if backend status matches checkbox status
-                    const newStatus = data.new_status; // 1 or 0
-                    if ((newStatus === 1 && !isChecked) || (newStatus === 0 && isChecked)) {
-                        // Sync mismatch (rare)
-                        this.checked = (newStatus === 1);
-                    }
-                } else {
-                    alert('Lỗi: ' + (data.error || 'Unknown'));
-                    this.checked = !isChecked; // Revert
-                }
-            } catch (error) {
-                console.error(error);
-                alert('Lỗi kết nối');
-                this.checked = !isChecked; // Revert
-            } finally {
-                this.disabled = false;
-            }
-        });
     });
 
     // Delete Ad Logic with Modal
