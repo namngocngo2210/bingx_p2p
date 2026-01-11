@@ -81,7 +81,7 @@
                 <td><span class="badge badge-{{ order.status_color }}">{{ order.get_status_display }}</span></td>
                 <td>{{ order.created_at_exchange|date:"d/m/Y H:i" }}</td>
                 <td>
-                    <button class="btn btn-sm btn-info" onclick="showOrderDetail('{{ order.exchange_order_id }}')">
+                    <button class="btn btn-sm btn-info" onclick="showOrderDetail('{{ order.exchange_order_id|unlocalize }}')">
                         Xem
                     </button>
                     <!-- Nút Hoàn thành/Xác nhận -->
@@ -357,8 +357,8 @@
                 let memo = '';
                 let qrUrl = '';
 
-                // Trade Type 2 (User is Seller): Memo = Buyer Name + Order Suffix
-                // Trade Type 2 (User is Seller): Merchant Sells, User Buys. User pays Merchant.
+                // Trade Type 2 (Merchant SELL): Khách mua USDT từ merchant, khách CK cho merchant
+                // Memo = buyerInfo.realName (khách hàng - người mua)
                 if (o.tradeType == 2) {
                     const buyerName = o.buyerRealName || o.buyerNickname || '';
                     memo = `${buyerName} ${shortOrderNo}`.trim().toUpperCase();
@@ -366,11 +366,11 @@
                     // User requested NO QR for Sell orders
                     qrUrl = '';
                 } else {
-                    // Trade Type 1 (Merchant Buys): Merchant pays User (Seller).
-
-                    // Memo: Seller Name (Customer) + 6 digits orderNo
-                    const sellerName = o.sellerRealName || o.sellerNickname || '';
-                    memo = `${sellerName} ${shortOrderNo}`.trim().toUpperCase();
+                    // Trade Type 1 (Merchant BUY): Merchant mua USDT, merchant CK cho khách
+                    // Memo = buyerInfo.realName (người mua = merchant, nhưng ta cần tên người nhận tiền = khách = seller)
+                    // NHƯNG: Theo yêu cầu mới, tradeType=1 lấy buyerInfo.realName
+                    const buyerName = o.buyerRealName || o.buyerNickname || '';
+                    memo = `${buyerName} ${shortOrderNo}`.trim().toUpperCase();
 
                     // Generate QR for Merchant to pay User (Buy Order)
                     if (paymentInfo.bankCode && paymentInfo.accountNo) {
