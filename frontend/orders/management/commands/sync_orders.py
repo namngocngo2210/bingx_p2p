@@ -164,16 +164,15 @@ class Command(BaseCommand):
                         existing_order.status = new_status
                         update_fields.append('status')
                     
-                    # Cập nhật detail cho các lệnh chưa kết thúc (1, 4, 6) hoặc nếu chưa có detail
-                    if new_status in [1, 4, 6] or not existing_order.order_detail:
-                        order_detail = self.fetch_order_detail(account, exchange_order_id)
-                        if order_detail:
-                            existing_order.order_detail = order_detail
-                            update_fields.append('order_detail')
-                            update_fields.append('updated_at')
-                            existing_order.updated_at = timezone.now()
-                        else:
-                            self.stdout.write(self.style.WARNING(f'    - Không lấy được detail cho {exchange_order_id} (có thể bị rate limit)'))
+                    # Luôn cập nhật detail cho tất cả các lệnh BUY (theo yêu cầu user)
+                    order_detail = self.fetch_order_detail(account, exchange_order_id)
+                    if order_detail:
+                        existing_order.order_detail = order_detail
+                        update_fields.append('order_detail')
+                        update_fields.append('updated_at')
+                        existing_order.updated_at = timezone.now()
+                    else:
+                        self.stdout.write(self.style.WARNING(f'    - Không lấy được detail cho {exchange_order_id} (có thể bị rate limit)'))
                     
                     if update_fields:
                         existing_order.save(update_fields=update_fields)

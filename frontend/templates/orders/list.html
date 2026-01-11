@@ -74,7 +74,7 @@
                 <td data-label="Trạng thái"><span class="badge badge-{{ order.status_color }}">{{ order.get_status_display }}</span></td>
                 <td data-label="Thời gian">
                     {% if order.status == 1 and order.remaining_seconds > 0 %}
-                    <span class="countdown-timer" data-seconds="{{ order.remaining_seconds }}">
+                    <span class="countdown-timer" data-seconds="{{ order.remaining_seconds|stringformat:'s' }}">
                         <!-- JS will init immediately -->
                     </span>
                     {% else %}
@@ -347,7 +347,7 @@
 
     function startAutoRefresh() {
         if (refreshInterval) clearInterval(refreshInterval);
-        refreshInterval = setInterval(refreshOrders, 5000); // Refresh every 5 seconds
+        refreshInterval = setInterval(refreshOrders, 30000); // Refresh every 30 seconds
     }
 
     function stopAutoRefresh() {
