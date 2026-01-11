@@ -55,13 +55,12 @@
         <thead>
             <tr>
                 <th>Mã lệnh</th>
-                <th>Tài khoản</th>
-                <th>Loại</th>
                 <th>Số lượng</th>
                 <th>Giá</th>
                 <th>Tổng tiền</th>
                 <th>Trạng thái</th>
                 <th>Thời gian</th>
+                <th>Người bán</th>
                 <th>Thao tác</th>
             </tr>
         </thead>
@@ -69,17 +68,20 @@
             {% for order in orders %}
             <tr>
                 <td data-label="Mã lệnh"><code>{{ order.exchange_order_id|unlocalize }}</code></td>
-                <td data-label="Tài khoản">{{ order.account.label|default:"Không tên" }}</td>
-                <td data-label="Loại">
-                    <span class="badge badge-{% if order.trade_type == 1 %}success{% else %}info{% endif %}">
-                        {{ order.get_trade_type_display }}
-                    </span>
-                </td>
                 <td data-label="Số lượng">{{ order.formatted_amount_token }} {{ order.asset }}</td>
                 <td data-label="Giá">{{ order.formatted_price }} {{ order.fiat_unit }}</td>
                 <td data-label="Tổng tiền"><strong>{{ order.formatted_amount_fiat }} {{ order.fiat_unit }}</strong></td>
                 <td data-label="Trạng thái"><span class="badge badge-{{ order.status_color }}">{{ order.get_status_display }}</span></td>
-                <td data-label="Thời gian">{{ order.created_at_exchange|date:"d/m/Y H:i" }}</td>
+                <td data-label="Thời gian">
+                    {% if order.status == 1 and order.remaining_seconds > 0 %}
+                    <span class="countdown-timer" data-seconds="{{ order.remaining_seconds }}">
+                        <!-- JS will init immediately -->
+                    </span>
+                    {% else %}
+                    {{ order.created_at_exchange|date:"d/m H:i" }}
+                    {% endif %}
+                </td>
+                <td data-label="Người bán"><strong>{{ order.seller_nickname }}</strong></td>
                 <td data-label="Thao tác">
                     <button class="btn btn-sm btn-info" onclick="showOrderDetail('{{ order.exchange_order_id|unlocalize }}')">
                         Xem
@@ -311,25 +313,32 @@
             .then(data => {
                 const tbody = document.getElementById('ordersBody');
                 if (data.orders.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="9" style="text-align: center; color: #6b7280; padding: 2rem;">Chưa có lệnh nào.</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; color: #6b7280; padding: 2rem;">Chưa có lệnh nào.</td></tr>';
                 } else {
-                    tbody.innerHTML = data.orders.map(o => `
+                    tbody.innerHTML = data.orders.map(o => {
+                        let timeDisplay = o.created_at_exchange;
+                        if (o.status == 1 && o.remaining_seconds > 0) {
+                            timeDisplay = `<span class="countdown-timer" data-seconds="${o.remaining_seconds}">${formatCountdown(o.remaining_seconds)}</span>`;
+                        }
+                        return `
                         <tr>
-                            <td><code>${o.exchange_order_id}</code></td>
-                            <td>${o.account_label}</td>
-                            <td><span class="badge badge-${o.trade_type == 1 ? 'success' : 'info'}">${o.trade_type_display}</span></td>
-                            <td>${o.amount_token} ${o.asset}</td>
-                            <td>${o.price} ${o.fiat_unit}</td>
-                            <td><strong>${o.amount_fiat} ${o.fiat_unit}</strong></td>
-                            <td><span class="badge badge-${o.status_color}">${o.status_display}</span></td>
-                            <td>${o.created_at_exchange}</td>
-                            <td>
+                            <td data-label="Mã lệnh"><code>${o.exchange_order_id}</code></td>
+                            <td data-label="Số lượng">${o.amount_token} ${o.asset}</td>
+                            <td data-label="Giá">${o.price} ${o.fiat_unit}</td>
+                            <td data-label="Tổng tiền"><strong>${o.amount_fiat} ${o.fiat_unit}</strong></td>
+                            <td data-label="Trạng thái"><span class="badge badge-${o.status_color}">${o.status_display}</span></td>
+                            <td data-label="Thời gian">${timeDisplay}</td>
+                            <td data-label="Người bán"><strong>${o.seller_nickname}</strong></td>
+                            <td data-label="Thao tác">
                                 <button class="btn btn-sm btn-info" onclick="showOrderDetail('${o.exchange_order_id}')">
                                     Xem
                                 </button>
                             </td>
                         </tr>
-                    `).join('');
+                    `}).join('');
+                    
+                    // Restart timers for new content
+                    startCountdownTimer();
                 }
                 lastUpdateSpan.textContent = 'Cập nhật: ' + new Date().toLocaleTimeString();
             })
@@ -374,21 +383,38 @@
     function startCountdownTimer() {
         if (countdownInterval) clearInterval(countdownInterval);
         
-        const timerEl = document.getElementById('countdown-timer');
-        if (!timerEl) return;
+        // Update immediately
+        const updateAll = () => {
+            const timers = document.querySelectorAll('.countdown-timer');
+            timers.forEach(timerEl => {
+                let seconds = parseInt(timerEl.dataset.seconds) || 0;
+                if (seconds > 0) {
+                    // Only decrease if interval call (not initial) - but here we simplify
+                    // For UI smooth, we just format current seconds
+                    timerEl.innerHTML = formatCountdown(seconds);
+                } else {
+                    timerEl.innerHTML = formatCountdown(0);
+                }
+            });
+        };
         
-        let seconds = parseInt(timerEl.dataset.seconds) || 0;
+        updateAll(); // Init render
         
         countdownInterval = setInterval(() => {
-            seconds--;
-            if (seconds <= 0) {
-                clearInterval(countdownInterval);
-                timerEl.innerHTML = formatCountdown(0);
-            } else {
+            const timers = document.querySelectorAll('.countdown-timer');
+            timers.forEach(timerEl => {
+                let seconds = parseInt(timerEl.dataset.seconds) || 0;
+                if (seconds > 0) {
+                    seconds--;
+                    timerEl.dataset.seconds = seconds;
+                }
                 timerEl.innerHTML = formatCountdown(seconds);
-            }
+            });
         }, 1000);
     }
+    
+    // Start timers on load
+    document.addEventListener('DOMContentLoaded', startCountdownTimer);
 
     // Modal functions
     function renderModal(data) {
@@ -446,10 +472,7 @@
             modalContent.innerHTML = `
                 <div class="modal-header">
                     <h3>Lệnh #${o.orderNo}</h3>
-                    <div style="display:flex; gap:10px; align-items:center;">
-                         <button class="btn btn-sm" onclick="showOrderDetail('${o.orderNo}', true)" title="Tải lại dữ liệu mới nhất" style="background:#f3f4f6; border:none; border-radius:4px; cursor:pointer;"><i class="fas fa-sync"></i></button>
-                         <button class="close-btn" onclick="closeModal()">&times;</button>
-                    </div>
+                    <button class="close-btn" onclick="closeModal()">&times;</button>
                 </div>
                 <div class="modal-body">
                     ${paymentHtml}
@@ -513,8 +536,7 @@
             .then(r => r.json())
             .then(data => {
                 if (data.success) {
-                    alert('Thao tác thành công!');
-                    showOrderDetail(orderNo, true); // Reload with fresh data
+                    window.location.reload();
                 } else {
                     let errMsg = 'Lỗi: ' + data.error;
                     if (data.debug) {

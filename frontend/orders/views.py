@@ -15,7 +15,8 @@ def order_list(request):
     
     # Lấy account được chọn (mặc định là tất cả)
     selected_account_id = request.GET.get('account', '')
-    selected_status = request.GET.get('status', '')
+    # Mặc định status = 1 (Đang xử lý)
+    selected_status = request.GET.get('status', '1')
     search_query = request.GET.get('search', '').strip()
     
     # Thêm is_selected cho template
@@ -31,6 +32,9 @@ def order_list(request):
     # Filter theo accounts của user
     user_account_ids = [acc.id for acc in accounts]
     orders = orders.filter(account_id__in=user_account_ids)
+    
+    # Chỉ hiển thị lệnh MUA (trade_type=1)
+    orders = orders.filter(trade_type=1)
     
     # Filter theo account cụ thể
     if selected_account_id:
@@ -58,6 +62,11 @@ def order_list(request):
         o.formatted_price = '{:,.0f}'.format(o.price) if o.price else '0'
         o.formatted_amount_token = '{:,.2f}'.format(o.amount_token) if o.amount_token else '0'
         o.formatted_amount_fiat = '{:,.0f}'.format(o.amount_fiat) if o.amount_fiat else '0'
+        
+        # Get detail info safely
+        detail = o.order_detail or {}
+        o.seller_nickname = detail.get('sellerInfo', {}).get('nickname', '') or detail.get('sellerNickname', '')
+        o.remaining_seconds = detail.get('remainingOrderExpirySeconds', 0)
     
     context = {
         'page_obj': page_obj,
@@ -94,38 +103,37 @@ def order_list_api(request):
     page_number = request.GET.get('page', 1)
     page_obj = paginator.get_page(page_number)
     
-    data = [{
-        'id': str(o.id),
-        'exchange_order_id': str(o.exchange_order_id),
-        'account_label': o.account.label or 'Không tên',
-        'platform': o.account.platform.name,
-        'status': o.status,
-        'status_display': o.get_status_display(),
-        'status_color': o.status_color,
-        'trade_type': o.trade_type,
-        'trade_type_display': o.get_trade_type_display(),
-        'asset': o.asset,
-        'fiat_unit': o.fiat_unit,
-        'price': '{:,.0f}'.format(o.price) if o.price else '0',
-        'amount_token': '{:,.2f}'.format(o.amount_token) if o.amount_token else '0',
-        'amount_fiat': '{:,.0f}'.format(o.amount_fiat) if o.amount_fiat else '0',
-        'created_at_exchange': o.created_at_exchange.strftime('%d/%m/%Y %H:%M') if o.created_at_exchange else '',
-    } for o in page_obj]
+    data = []
+    for o in page_obj:
+        detail = o.order_detail or {}
+        data.append({
+            'id': str(o.id),
+            'exchange_order_id': str(o.exchange_order_id),
+            'account_label': o.account.label or 'Không tên',
+            'platform': o.account.platform.name,
+            'status': o.status,
+            'status_display': o.get_status_display(),
+            'status_color': o.status_color,
+            'trade_type': o.trade_type,
+            'trade_type_display': o.get_trade_type_display(),
+            'asset': o.asset,
+            'fiat_unit': o.fiat_unit,
+            'price': '{:,.0f}'.format(o.price) if o.price else '0',
+            'amount_token': '{:,.2f}'.format(o.amount_token) if o.amount_token else '0',
+            'amount_fiat': '{:,.0f}'.format(o.amount_fiat) if o.amount_fiat else '0',
+            'created_at_exchange': o.created_at_exchange.strftime('%d/%m/%Y %H:%M') if o.created_at_exchange else '',
+            'seller_nickname': detail.get('sellerInfo', {}).get('nickname', '') or detail.get('sellerNickname', ''),
+            'remaining_seconds': detail.get('remainingOrderExpirySeconds', 0),
+        })
     
     return JsonResponse({'orders': data})
 
 
 @login_required
 def order_detail_api(request, order_no):
-    """API endpoint gọi BingX để lấy chi tiết order realtime"""
-    import time
-    import hmac
-    import hashlib
-    import requests
-    import json
-    from accounts.encryption import decrypt_value
+    """API endpoint lấy chi tiết order từ DB (order_detail field)"""
     
-    # Tìm order trong DB để lấy account
+    # Tìm order trong DB
     try:
         order = Order.objects.select_related('account', 'account__platform').get(exchange_order_id=order_no)
     except Order.DoesNotExist:
@@ -135,94 +143,60 @@ def order_detail_api(request, order_no):
     if order.account.user != request.user:
         return JsonResponse({'error': 'Không có quyền truy cập'}, status=403)
     
-    account = order.account
-    api_key = decrypt_value(account.api_key)
-    secret_key = decrypt_value(account.secret_key)
-
-    # Call BingX API
-    base_url = 'https://open-api.bingx.com'
-    endpoint = '/openApi/p2p/v1/order/detail'
+    # Lấy order_detail từ DB
+    order_data = order.order_detail or {}
     
-    params = {
-        'timestamp': int(time.time() * 1000),
-        'orderNo': order_no,
+    # Xử lý payment info từ userPaymentMethods nếu có
+    payment_info = order_data.get('paymentInfo', {}) or order_data.get('paymentMethod', {})
+    user_payment_methods = order_data.get('userPaymentMethods', [])
+    
+    # Ưu tiên lấy từ userPaymentMethods (cấu trúc mới)
+    if user_payment_methods:
+        for method in user_payment_methods:
+            if method.get('name') == 'Bank Transfer (Vietnam)' or 'Bank Transfer' in method.get('name', ''):
+                fields = method.get('fields', [])
+                # Map fields
+                p_info = {}
+                for f in fields:
+                    f_name = f.get('name', '').lower()
+                    f_val = f.get('value', '')
+                    if 'bank name' in f_name:
+                        p_info['bankName'] = f_val
+                        p_info['bankCode'] = f_val  # Dùng tên ngân hàng làm bankCode cho VietQR
+                    elif 'bank account' in f_name:
+                        p_info['accountNo'] = f_val
+                    elif 'full name' in f_name or 'account name' in f_name:
+                        p_info['accountName'] = f_val
+                
+                if p_info:
+                    payment_info = p_info
+                    break
+    
+    response_data = {
+        'success': True,
+        'order': {
+            'orderNo': str(order_no),
+            'status': order_data.get('orderStatus', order.status),
+            'statusDisplay': dict(Order.STATUS_CHOICES).get(order_data.get('orderStatus', order.status), 'Unknown'),
+            'tradeType': order_data.get('tradeType', order.trade_type),
+            'tradeTypeDisplay': 'MUA' if order_data.get('tradeType', order.trade_type) == 1 else 'BÁN',
+            'asset': order_data.get('asset', order.asset),
+            'fiatUnit': order_data.get('fiatUnit', order.fiat_unit),
+            'price': str(order_data.get('price', order.price)),
+            'number': str(order_data.get('number', order.amount_token)),
+            'amount': str(order_data.get('amount', order.amount_fiat)),
+            'createTime': order_data.get('createTime', ''),
+            'paymentInfo': payment_info,
+            'buyerNickname': order_data.get('buyerInfo', {}).get('nickname', '') or order_data.get('buyerNickname', ''),
+            'buyerRealName': order_data.get('buyerInfo', {}).get('realName', ''),
+            'sellerNickname': order_data.get('sellerInfo', {}).get('nickname', '') or order_data.get('sellerNickname', ''),
+            'sellerRealName': order_data.get('sellerInfo', {}).get('realName', ''),
+            'remainingExpirySeconds': order_data.get('remainingOrderExpirySeconds', 0),
+            'expiryMinutes': order_data.get('expiryMinutes', 30),
+        }
     }
     
-    # Sort và tạo signature
-    sorted_keys = sorted(params.keys())
-    params_str = "&".join([f"{k}={urllib.parse.quote(str(params[k]))}" for k in sorted_keys])
-    sign = hmac.new(secret_key.encode(), params_str.encode(), hashlib.sha256).hexdigest()
-    
-    url = f'{base_url}{endpoint}?{params_str}&signature={sign}'
-    headers = {'X-BX-APIKEY': api_key, 'Accept': 'application/json'}
-    
-    try:
-        response = requests.get(url, headers=headers, timeout=10)
-        # Keep raw text for debug (as string to avoid JS BigInt issues)
-        raw_text = response.text
-        data = response.json()
-        
-        if data.get('code') == 0:
-            order_data = data.get('data', {})
-            
-            # Xử lý payment info từ userPaymentMethods nếu có
-            payment_info = order_data.get('paymentInfo', {}) or order_data.get('paymentMethod', {})
-            user_payment_methods = order_data.get('userPaymentMethods', [])
-            
-            # Ưu tiên lấy từ userPaymentMethods (cấu trúc mới)
-            if user_payment_methods:
-                for method in user_payment_methods:
-                    if method.get('name') == 'Bank Transfer (Vietnam)' or 'Bank Transfer' in method.get('name', ''):
-                        fields = method.get('fields', [])
-                        # Map fields
-                        p_info = {}
-                        for f in fields:
-                            f_name = f.get('name', '').lower()
-                            f_val = f.get('value', '')
-                            if 'bank name' in f_name:
-                                p_info['bankName'] = f_val
-                                p_info['bankCode'] = f_val  # Dùng tên ngân hàng làm bankCode cho VietQR
-                            elif 'bank account' in f_name:
-                                p_info['accountNo'] = f_val
-                            elif 'full name' in f_name or 'account name' in f_name:
-                                p_info['accountName'] = f_val
-                        
-                        if p_info:
-                            payment_info = p_info
-                            break
-            
-            response_data = {
-                'success': True,
-                'raw_response': raw_text,  # Return as string to preserve BigInt precision
-                'order': {
-                    # IMPORTANT: Always use order_no from URL (string) - NOT from API response
-                    # API may return it as int which causes JS BigInt precision loss
-                    'orderNo': str(order_no),
-                    'status': order_data.get('orderStatus', order.status),
-                    'statusDisplay': dict(Order.STATUS_CHOICES).get(order_data.get('orderStatus', order.status), 'Unknown'),
-                    'tradeType': order_data.get('tradeType', order.trade_type),
-                    'tradeTypeDisplay': 'MUA' if order_data.get('tradeType', order.trade_type) == 1 else 'BÁN',
-                    'asset': order_data.get('asset', order.asset),
-                    'fiatUnit': order_data.get('fiatUnit', order.fiat_unit),
-                    'price': str(order_data.get('price', order.price)),
-                    'number': str(order_data.get('number', order.amount_token)),
-                    'amount': str(order_data.get('amount', order.amount_fiat)),
-                    'createTime': order_data.get('createTime', ''),
-                    'paymentInfo': payment_info,
-                    'buyerNickname': order_data.get('buyerInfo', {}).get('nickname', '') or order_data.get('buyerNickname', ''),
-                    'buyerRealName': order_data.get('buyerInfo', {}).get('realName', ''),
-                    'sellerNickname': order_data.get('sellerInfo', {}).get('nickname', '') or order_data.get('sellerNickname', ''),
-                    'sellerRealName': order_data.get('sellerInfo', {}).get('realName', ''),
-                    'remainingExpirySeconds': order_data.get('remainingOrderExpirySeconds', 0),
-                    'expiryMinutes': order_data.get('expiryMinutes', 30),
-                }
-            }
-            
-            return JsonResponse(response_data)
-        else:
-            return JsonResponse({'error': data.get('msg', 'API error')}, status=400)
-    except Exception as e:
-        return JsonResponse({'error': str(e)}, status=500)
+    return JsonResponse(response_data)
 
 
 @login_required

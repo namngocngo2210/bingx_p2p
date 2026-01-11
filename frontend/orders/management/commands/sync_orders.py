@@ -163,12 +163,11 @@ class Command(BaseCommand):
                         existing_order.status = new_status
                         update_fields.append('status')
                     
-                    # Cập nhật order_detail nếu chưa có
-                    if not existing_order.order_detail:
-                        order_detail = self.fetch_order_detail(account, exchange_order_id)
-                        if order_detail:
-                            existing_order.order_detail = order_detail
-                            update_fields.append('order_detail')
+                    # Luôn cập nhật order_detail
+                    order_detail = self.fetch_order_detail(account, exchange_order_id)
+                    if order_detail:
+                        existing_order.order_detail = order_detail
+                        update_fields.append('order_detail')
                     
                     if update_fields:
                         existing_order.save(update_fields=update_fields)
