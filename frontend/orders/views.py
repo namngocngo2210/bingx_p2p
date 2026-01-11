@@ -130,7 +130,7 @@ def order_list_api(request):
             'amount_token': '{:,.2f}'.format(o.amount_token) if o.amount_token else '0',
             'amount_fiat': '{:,.0f}'.format(o.amount_fiat) if o.amount_fiat else '0',
             'created_at_exchange': o.created_at_exchange.strftime('%d/%m/%Y %H:%M') if o.created_at_exchange else '',
-            'seller_nickname': detail.get('sellerInfo', {}).get('nickname', '') or detail.get('sellerNickname', ''),
+            'seller_nickname': (o.seller_info or {}).get('realName') or detail.get('sellerInfo', {}).get('realName') or (o.seller_info or {}).get('nickname') or detail.get('sellerInfo', {}).get('nickname') or detail.get('sellerNickname', ''),
             'remaining_seconds': remaining_seconds,
         })
     
