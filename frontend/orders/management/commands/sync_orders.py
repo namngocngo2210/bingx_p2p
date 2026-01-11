@@ -135,7 +135,7 @@ class Command(BaseCommand):
             self.stdout.write(self.style.ERROR(f'  Lỗi sync {account.label}: {e}'))
 
     def save_orders(self, account, orders_data):
-        """Lưu/cập nhật orders vào database"""
+        """Lưu/cập nhật orders vào database - CHỈ LƯU LỆNH BUY (trade_type=1)"""
         for order_data in orders_data:
             try:
                 exchange_order_id = int(
@@ -146,17 +146,36 @@ class Command(BaseCommand):
                 if not exchange_order_id:
                     continue
                 
+                trade_type = int(order_data.get('tradeType') or 1)
                 new_status = int(order_data.get('orderStatus') or order_data.get('status') or 1)
+                
+                # Chỉ lưu lệnh BUY (trade_type=1) vào DB
+                if trade_type != 1:
+                    continue
                 
                 # Kiểm tra order đã tồn tại chưa
                 existing_order = Order.objects.filter(exchange_order_id=exchange_order_id).first()
                 
                 if existing_order:
-                    # Chỉ update status nếu khác
+                    # Cập nhật status nếu khác
+                    update_fields = []
                     if existing_order.status != new_status:
                         existing_order.status = new_status
-                        existing_order.save(update_fields=['status'])
+                        update_fields.append('status')
+                    
+                    # Cập nhật order_detail nếu chưa có
+                    if not existing_order.order_detail:
+                        order_detail = self.fetch_order_detail(account, exchange_order_id)
+                        if order_detail:
+                            existing_order.order_detail = order_detail
+                            update_fields.append('order_detail')
+                    
+                    if update_fields:
+                        existing_order.save(update_fields=update_fields)
                 else:
+                    # Fetch order detail từ API
+                    order_detail = self.fetch_order_detail(account, exchange_order_id)
+                    
                     # Tạo mới order
                     create_time = order_data.get('createTime') or order_data.get('createdTime')
                     created_at_exchange = None
@@ -170,7 +189,7 @@ class Command(BaseCommand):
                         exchange_order_id=exchange_order_id,
                         account=account,
                         status=new_status,
-                        trade_type=int(order_data.get('tradeType') or 1),
+                        trade_type=trade_type,
                         asset=order_data.get('asset', 'USDT'),
                         fiat_unit=order_data.get('fiatUnit', 'VND'),
                         price=Decimal(str(order_data.get('price', 0))),
@@ -180,9 +199,45 @@ class Command(BaseCommand):
                         buyer_info=order_data.get('buyerInfo', {}),
                         seller_info=order_data.get('sellerInfo', {}),
                         payment_method_info=order_data.get('paymentInfo') or order_data.get('paymentMethod', {}),
+                        order_detail=order_detail,
                     )
             except Exception as e:
                 self.stdout.write(self.style.WARNING(f'    Lỗi lưu order: {e}'))
+
+    def fetch_order_detail(self, account, order_no):
+        """Gọi API để lấy chi tiết order"""
+        try:
+            api_key = decrypt_value(account.api_key)
+            secret_key = decrypt_value(account.secret_key)
+            
+            base_url = 'https://open-api.bingx.com'
+            endpoint = '/openApi/p2p/v1/order/detail'
+            
+            params = {
+                'orderNo': order_no,
+                'timestamp': int(time.time() * 1000),
+            }
+            
+            params_str = self.prepare_params(params)
+            sign = self.get_sign(secret_key, params_str)
+            url = f'{base_url}{endpoint}?{params_str}&signature={sign}'
+            
+            headers = {
+                'X-BX-APIKEY': api_key,
+                'Accept': 'application/json',
+            }
+            
+            response = requests.get(url, headers=headers, timeout=10)
+            
+            if response.status_code == 200:
+                data = response.json()
+                if data.get('code') == 0:
+                    return data.get('data', {})
+            
+            return {}
+        except Exception as e:
+            self.stdout.write(self.style.WARNING(f'    Lỗi fetch order detail: {e}'))
+            return {}
 
     def check_orders_in_transactions(self):
         """

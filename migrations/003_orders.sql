@@ -30,3 +30,6 @@ CREATE INDEX IF NOT EXISTS idx_orders_trade_type ON orders(trade_type);
 CREATE INDEX IF NOT EXISTS idx_orders_asset ON orders(asset);
 CREATE INDEX IF NOT EXISTS idx_orders_created_at ON orders(created_at);
 CREATE INDEX IF NOT EXISTS idx_orders_created_at_exchange ON orders(created_at_exchange);
+
+
+ALTER TABLE orders ADD COLUMN order_detail JSONB DEFAULT '{}';

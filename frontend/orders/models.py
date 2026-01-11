@@ -32,6 +32,7 @@ class Order(models.Model):
     buyer_info = models.JSONField(default=dict, blank=True)
     seller_info = models.JSONField(default=dict, blank=True)
     payment_method_info = models.JSONField(default=dict, blank=True)
+    order_detail = models.JSONField(default=dict, blank=True, help_text='Full order detail from API')
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
