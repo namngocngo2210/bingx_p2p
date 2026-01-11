@@ -19,8 +19,8 @@ SECRET_KEY = os.getenv('SECRET_KEY', 'django-insecure-change-me')
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.getenv('DEBUG', 'True') == 'True'
 
-ALLOWED_HOSTS = ['localhost', '127.0.0.1', '103.185.184.94']
-CSRF_TRUSTED_ORIGINS = ['http://103.185.184.94', 'https://103.185.184.94']
+ALLOWED_HOSTS = ['localhost', '127.0.0.1', '103.185.184.94', '103.77.175.58']
+CSRF_TRUSTED_ORIGINS = ['http://103.185.184.94', 'https://103.185.184.94', 'https://103.77.175.58']
 
 # Application definition
 INSTALLED_APPS = [
