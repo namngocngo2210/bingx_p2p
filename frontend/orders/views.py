@@ -165,10 +165,6 @@ def order_detail_api(request, order_no):
         if data.get('code') == 0:
             order_data = data.get('data', {})
             
-            # Debug log for BUY orders (trade_type = 1)
-            if order_data.get('tradeType') == 1:
-                print(f"[DEBUG] BUY Order #{order_no} Raw Response: {raw_text}")
-            
             # Xử lý payment info từ userPaymentMethods nếu có
             payment_info = order_data.get('paymentInfo', {}) or order_data.get('paymentMethod', {})
             user_payment_methods = order_data.get('userPaymentMethods', [])
