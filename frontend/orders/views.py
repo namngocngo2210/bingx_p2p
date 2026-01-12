@@ -60,9 +60,21 @@ def order_list(request):
     # Pre-format fields to match API logic
     for o in page_obj:
         o.formatted_price = '{:,.0f}'.format(o.price) if o.price else '0'
+        o.formatted_amount_token = '{:,.2f}'.format(o.amount_token) if o.amount_token else '0'
+        o.formatted_amount_fiat = '{:,.0f}'.format(o.amount_fiat) if o.amount_fiat else '0'
+        
         # Get detail info safely
         detail = o.order_detail or {}
-        o.seller_nickname = detail.get('sellerInfo', {}).get('nickname', '') or detail.get('sellerNickname', '')
+        seller_info = o.seller_info or {}
+        detail_seller_info = detail.get('sellerInfo', {})
+        
+        o.seller_nickname = (
+            seller_info.get('realName') or 
+            detail_seller_info.get('realName') or 
+            seller_info.get('nickname') or 
+            detail_seller_info.get('nickname') or 
+            detail.get('sellerNickname', '')
+        )
         
         # Lấy trực tiếp từ API detail
         try:
