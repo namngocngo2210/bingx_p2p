@@ -7,6 +7,8 @@ class SystemConfig(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='system_configs')
     url_transaction = models.TextField(null=True, blank=True)
     prefix_content = models.CharField(max_length=50, null=True, blank=True)
+    unlock_delay = models.IntegerField(default=60, help_text='Thời gian delay trước khi release (giây)')
+    max_unlock_amount = models.DecimalField(max_digits=20, decimal_places=2, default=0, help_text='Số tiền tối đa để tự động release (0=không giới hạn)')
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

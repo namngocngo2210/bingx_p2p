@@ -65,26 +65,26 @@
         .card {
             overflow-x: hidden;
         }
-        
+
         .filter-section {
             flex-direction: column;
             align-items: stretch !important;
         }
-        
+
         .filter-form {
             width: 100%;
         }
-        
+
         .filter-form select {
             width: 100% !important;
             max-width: none !important;
         }
-        
-        .filter-section > div {
+
+        .filter-section>div {
             width: 100%;
             justify-content: space-between;
         }
-        
+
         .filter-section a {
             width: 100%;
             justify-content: center;
@@ -93,7 +93,8 @@
 </style>
 <div class="card">
     <!-- Filter Section -->
-    <div class="filter-section" style="margin-bottom: 25px; background: #fff; padding: 15px; border-radius: 12px; border: 1px solid #f1f5f9; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 15px; box-shadow: 0 1px 3px rgba(0,0,0,0.02);">
+    <div class="filter-section"
+        style="margin-bottom: 25px; background: #fff; padding: 15px; border-radius: 12px; border: 1px solid #f1f5f9; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 15px; box-shadow: 0 1px 3px rgba(0,0,0,0.02);">
         <div style="display: flex; align-items: center; gap: 15px; flex-wrap: wrap; flex: 1;">
             <!-- Account Filter -->
             <form method="get" class="filter-form" style="margin: 0; display: flex; align-items: center;">
@@ -101,27 +102,23 @@
                     style="padding: 9px 12px; border-radius: 8px; border: 1px solid #e2e8f0; font-size: 0.95em; min-width: 200px; cursor: pointer; background-color: #f8fafc;">
                     <option value="">-- Tất cả tài khoản --</option>
                     {% for acc in accounts %}
-                    <option value="{{ acc.id }}" {% if selected_account|stringformat:"s" == acc.id|stringformat:"s" %}selected{% endif %}>
-                        {{ acc.label }} ({{ acc.platform.name }})
-                    </option>
+                    <option value="{{ acc.id }}" {% if selected_account|stringformat:"s" == acc.id|stringformat:"s" %}selected{% endif %}>{{ acc.label }} ({{ acc.platform.name }})</option>
                     {% endfor %}
                 </select>
             </form>
 
-            <!-- Auto Refresh Toggle -->
-            <div style="display: flex; align-items: center; gap: 10px; background: #f1f5f9; padding: 7px 12px; border-radius: 8px; border: 1px solid #e2e8f0; transition: all 0.2s;">
-                <input type="checkbox" id="autoRefresh" style="width: 18px; height: 18px; cursor: pointer; accent-color: #2563eb;">
-                <label for="autoRefresh" style="cursor: pointer; font-weight: 500; color: #475569; font-size: 0.9em; user-select: none;">Tự động làm mới (10s)</label>
-                <span id="lastUpdate" style="color: #94a3b8; font-size: 0.85em; border-left: 1px solid #cbd5e1; padding-left: 10px; min-width: 90px;"></span>
-            </div>
+
         </div>
 
         <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
             <!-- Search Box -->
             <div style="position: relative; display: flex; align-items: center;">
-                <input type="text" id="searchInput" class="form-input" style="padding: 9px 12px 9px 36px; border-radius: 8px; border: 1px solid #e2e8f0; width: 220px; font-size: 0.95em; outline: none; transition: border-color 0.2s;" placeholder="Tìm theo mã QC..." value="{{ search_query|default:'' }}">
+                <input type="text" id="searchInput" class="form-input"
+                    style="padding: 9px 12px 9px 36px; border-radius: 8px; border: 1px solid #e2e8f0; width: 220px; font-size: 0.95em; outline: none; transition: border-color 0.2s;"
+                    placeholder="Tìm theo mã QC..." value="{{ search_query|default:'' }}">
                 <i class="fas fa-search" style="position: absolute; left: 12px; color: #94a3b8; font-size: 0.9em;"></i>
-                <button type="button" onclick="applySearch()" style="position: absolute; right: 4px; background: #334155; color: white; padding: 5px 10px; border-radius: 6px; border: none; cursor: pointer; font-size: 0.85em; font-weight: 500;">
+                <button type="button" onclick="applySearch()"
+                    style="position: absolute; right: 4px; background: #334155; color: white; padding: 5px 10px; border-radius: 6px; border: none; cursor: pointer; font-size: 0.85em; font-weight: 500;">
                     Lọc
                 </button>
             </div>
@@ -163,7 +160,7 @@
                         <div style="display: flex; align-items: center; justify-content: center; gap: 5px;">
                             <select class="trade-type-select form-select" data-id="{{ ad.id }}"
                                 style="padding: 4px; border: 1px solid #ddd; border-radius: 4px; font-weight: 600; font-size: 0.9em; {% if ad.trade_type == 1 %}color: #10b981; border-color: #10b981;{% else %}color: #ef4444; border-color: #ef4444;{% endif %}">
-                                <option value="1" {% if ad.trade_type == 1 %}selected{% endif %} style="color: #10b981; font-weight: 600;">MUA</option>
+                            <option value="1" {% if ad.trade_type == 1 %}selected{% endif %} style="color: #10b981; font-weight: 600;">MUA</option>
                                 <option value="2" {% if ad.trade_type == 2 %}selected{% endif %} style="color: #ef4444; font-weight: 600;">BÁN</option>
                             </select>
                             <span class="status-icon"></span>
@@ -181,7 +178,8 @@
                         </div>
                     </td>
 
-                    <td data-label="Trạng thái" style="padding: 12px; display: flex; align-items: center; justify-content: center;">
+                    <td data-label="Trạng thái"
+                        style="padding: 12px; display: flex; align-items: center; justify-content: center;">
                         <label class="switch">
                             <input type="checkbox" class="status-toggle-checkbox" data-id="{{ ad.id }}" {% if ad.status == 1 %}checked{% endif %}>
                             <span class="slider"></span>
@@ -268,13 +266,18 @@
 </div>
 
 <!-- Modal Delete Confirmation -->
-<div id="deleteAdModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1001;">
-    <div style="background: white; width: 400px; max-width: 90%; margin: 100px auto; padding: 24px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+<div id="deleteAdModal"
+    style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1001;">
+    <div
+        style="background: white; width: 400px; max-width: 90%; margin: 100px auto; padding: 24px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
         <h3 style="margin-top: 0; color: #ef4444; margin-bottom: 15px;">Xác nhận xóa</h3>
-        <p style="color: #4b5563; margin-bottom: 25px;">Bạn có chắc chắn muốn xóa quảng cáo này? Hành động này không thể hoàn tác.</p>
+        <p style="color: #4b5563; margin-bottom: 25px;">Bạn có chắc chắn muốn xóa quảng cáo này? Hành động này không thể
+            hoàn tác.</p>
         <div style="display: flex; justify-content: flex-end; gap: 10px;">
-            <button onclick="closeDeleteModal()" style="padding: 8px 16px; background: #f3f4f6; color: #374151; border: 1px solid #d1d5db; border-radius: 4px; cursor: pointer; font-weight: 500;">Hủy</button>
-            <button id="confirmDeleteBtn" onclick="executeDelete()" style="padding: 8px 16px; background: #dc2626; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: 500;">Xóa</button>
+            <button onclick="closeDeleteModal()"
+                style="padding: 8px 16px; background: #f3f4f6; color: #374151; border: 1px solid #d1d5db; border-radius: 4px; cursor: pointer; font-weight: 500;">Hủy</button>
+            <button id="confirmDeleteBtn" onclick="executeDelete()"
+                style="padding: 8px 16px; background: #dc2626; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: 500;">Xóa</button>
         </div>
     </div>
 </div>
@@ -287,17 +290,15 @@
     function closeModal() {
         document.getElementById('createAdModal').style.display = 'none';
     }
-    
-    // Auto Refresh Logic
+
+    // Auto Refresh Logic - runs automatically every 2 seconds
     let autoRefreshInterval = null;
-    const autoRefreshCheckbox = document.getElementById('autoRefresh');
-    const lastUpdateSpan = document.getElementById('lastUpdate');
 
     async function refreshAds() {
         const accountSelect = document.querySelector('select[name="account"]');
         const account = accountSelect ? accountSelect.value : '';
         const search = document.getElementById('searchInput').value.trim();
-        
+
         const params = new URLSearchParams();
         if (account) params.set('account', account);
         if (search) params.set('search', search);
@@ -305,7 +306,7 @@
         try {
             const response = await fetch('{% url "ads:api_list" %}?' + params.toString());
             const data = await response.json();
-            
+
             if (data.success) {
                 const tbody = document.getElementById('adsBody');
                 if (data.ads.length === 0) {
@@ -356,7 +357,6 @@
                         </tr>
                     `).join('');
                 }
-                lastUpdateSpan.textContent = 'Cập nhật: ' + new Date().toLocaleTimeString();
             }
         } catch (err) {
             console.error('Refresh error:', err);
@@ -365,36 +365,18 @@
 
     function startAutoRefresh() {
         if (autoRefreshInterval) clearInterval(autoRefreshInterval);
-        autoRefreshInterval = setInterval(refreshAds, 10000); // 10 seconds
+        autoRefreshInterval = setInterval(refreshAds, 2000); // 2 seconds
     }
 
-    function stopAutoRefresh() {
-        if (autoRefreshInterval) clearInterval(autoRefreshInterval);
-        autoRefreshInterval = null;
-    }
-
-    autoRefreshCheckbox.addEventListener('change', function() {
-        if (this.checked) {
-            localStorage.setItem('ads_auto_refresh', 'true');
-            startAutoRefresh();
-        } else {
-            localStorage.setItem('ads_auto_refresh', 'false');
-            stopAutoRefresh();
-        }
-    });
-
-    // Restore auto refresh state
-    if (localStorage.getItem('ads_auto_refresh') === 'true') {
-        autoRefreshCheckbox.checked = true;
-        startAutoRefresh();
-    }
+    // Auto-start refresh on page load
+    startAutoRefresh();
 
     // Event Delegation for Inline Edits
     const adsBody = document.getElementById('adsBody');
 
-    adsBody.addEventListener('change', async function(e) {
+    adsBody.addEventListener('change', async function (e) {
         const target = e.target;
-        
+
         // Handle Step Input
         if (target.classList.contains('step-input')) {
             const adId = target.dataset.id;
@@ -492,7 +474,7 @@
         refreshAds();
         // Update URL without reload for future F5
         const newUrl = window.location.pathname + '?' + params.toString();
-        window.history.pushState({path: newUrl}, '', newUrl);
+        window.history.pushState({ path: newUrl }, '', newUrl);
     }
 
     // Close when click outside
@@ -576,7 +558,7 @@
 
     async function executeDelete() {
         if (!deleteId) return;
-        
+
         const btn = document.getElementById('confirmDeleteBtn');
         const originalText = btn.innerHTML;
         btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Đang xóa...';
@@ -591,7 +573,7 @@
                 }
             });
             const data = await response.json();
-            
+
             if (data.success) {
                 window.location.reload();
             } else {

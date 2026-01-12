@@ -81,27 +81,31 @@
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; align-items:flex-end;">
             <div class="form-group">
                 <label style="display:block; margin-bottom:0.5rem; font-weight:500;">URL Transaction</label>
-                <input type="text" name="url_transaction"
-                    value="{{ config_form.url_transaction.value|default:'' }}" class="form-input"
-                    placeholder="https://api.example.com/..."
-                    style="width: 100%; padding: 0.625rem; border:1px solid #d1d5db; border-radius:0.375rem;">
+                <input type="text" name="url_transaction" value="{{ config_form.url_transaction.value|default:'' }}" class="form-input" placeholder="https://api.example.com/..." style="width: 100%; padding: 0.625rem; border:1px solid #d1d5db; border-radius:0.375rem;">
             </div>
 
             <div class="form-group">
                 <label style="display:block; margin-bottom:0.5rem; font-weight:500;">Prefix nội dung</label>
-                <div style="display: flex; gap: 0.5rem;">
-                    <input type="text" name="prefix_content"
-                        value="{{ config_form.prefix_content.value|default:'' }}" class="form-input"
-                        placeholder="VD: GD"
-                        style="width: 100%; padding: 0.625rem; border:1px solid #d1d5db; border-radius:0.375rem;">
+                <input type="text" name="prefix_content" value="{{ config_form.prefix_content.value|default:'' }}" class="form-input" placeholder="VD: GD" style="width: 100%; padding: 0.625rem; border:1px solid #d1d5db; border-radius:0.375rem;">
+            </div>
 
+            <div class="form-group">
+                <label style="display:block; margin-bottom:0.5rem; font-weight:500;">Thời gian mở khóa (giây)</label>
+                <input type="number" name="unlock_delay" value="{{ config_form.unlock_delay.value|default:'60' }}" class="form-input" placeholder="60" min="0" style="width: 100%; padding: 0.625rem; border:1px solid #d1d5db; border-radius:0.375rem;">
+                <small style="display:block; margin-top:0.25rem; color:#6b7280;">Delay trước khi tự động release order</small>
+            </div>
+
+            <div class="form-group">
+                <label style="display:block; margin-bottom:0.5rem; font-weight:500;">Số tiền tối đa mở khóa (VND)</label>
+                <div style="display: flex; gap: 0.5rem;">
+                    <input type="number" name="max_unlock_amount" value="{{ config_form.max_unlock_amount.value|default:'0' }}" class="form-input" placeholder="0" min="0" style="width: 100%; padding: 0.625rem; border:1px solid #d1d5db; border-radius:0.375rem;">
                     <button type="submit" class="btn btn-primary" style="white-space: nowrap;">
                         <i class="fas fa-save"></i> Lưu cấu hình
                     </button>
                 </div>
+                <small style="display:block; margin-top:0.25rem; color:#6b7280;">0 = không giới hạn số tiền</small>
             </div>
         </div>
-        <small style="display:block; margin-top:0.5rem; color:#6b7280;">Prefix sẽ được thêm vào đầu nội dung giao dịch khi so khớp.</small>
     </form>
 </div>
 

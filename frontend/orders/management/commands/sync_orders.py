@@ -135,7 +135,7 @@ class Command(BaseCommand):
             self.stdout.write(self.style.ERROR(f'  Lỗi sync {account.label}: {e}'))
 
     def save_orders(self, account, orders_data):
-        """Lưu/cập nhật orders vào database - CHỈ LƯU LỆNH BUY (trade_type=1)"""
+        """Lưu/cập nhật orders vào database - lưu cả BUY (trade_type=1) và SELL (trade_type=2)"""
         for order_data in orders_data:
             try:
                 exchange_order_id = int(
@@ -148,10 +148,6 @@ class Command(BaseCommand):
                 
                 trade_type = int(order_data.get('tradeType') or 1)
                 new_status = int(order_data.get('orderStatus') or order_data.get('status') or 1)
-                
-                # Chỉ lưu lệnh BUY (trade_type=1) vào DB
-                if trade_type != 1:
-                    continue
                 
                 # Kiểm tra order đã tồn tại chưa
                 existing_order = Order.objects.filter(exchange_order_id=exchange_order_id).first()
@@ -260,6 +256,14 @@ class Command(BaseCommand):
         - Nếu tổng số tiền transactions < số tiền lệnh: skip, chờ chuyển bổ sung
         """
         from decimal import Decimal
+        from transactions.models import SystemConfig
+        
+        # Lấy config từ database (dùng user đầu tiên có config, hoặc default)
+        sys_config = SystemConfig.objects.first()
+        unlock_delay = sys_config.unlock_delay if sys_config and sys_config.unlock_delay else 60
+        max_unlock_amount = sys_config.max_unlock_amount if sys_config and sys_config.max_unlock_amount else Decimal('0')
+        
+        self.stdout.write(f'Config: unlock_delay={unlock_delay}s, max_unlock_amount={max_unlock_amount:,.0f}')
         
         # Lấy 50 transactions gần nhất
         recent_transactions = list(Transaction.objects.all()[:50])
@@ -297,6 +301,13 @@ class Command(BaseCommand):
             if order_code not in order_transactions_map:
                 continue
             
+            # Kiểm tra max_unlock_amount: nếu > 0 và order vượt quá -> skip
+            if max_unlock_amount > 0 and order.amount_fiat > max_unlock_amount:
+                self.stdout.write(self.style.WARNING(
+                    f'  Order {order_code}: Số tiền {order.amount_fiat:,.0f} > max {max_unlock_amount:,.0f}. Skip auto-release.'
+                ))
+                continue
+            
             # Tính tổng số tiền của các transactions khớp mã lệnh
             txn_list = order_transactions_map[order_code]
             total_txn_amount = sum(txn.amount for txn in txn_list)
@@ -310,11 +321,11 @@ class Command(BaseCommand):
                 # Kiểm tra đã có pending cho order này chưa (đã xử lý hoặc chưa)
                 existing_pending = PendingRelease.objects.filter(order=order).exists()
                 if not existing_pending:
-                    pending = PendingRelease.objects.create(order=order, delay=60)
+                    pending = PendingRelease.objects.create(order=order, delay=unlock_delay)
                     matched_orders.append(order)
                     self.stdout.write(self.style.SUCCESS(
                         f'    -> ĐỦ TIỀN. Insert pending_releases: id={pending.id}, order_id={order.id}, '
-                        f'exchange_order_id={order_code}, delay=60s, created_at={pending.created_at}'
+                        f'exchange_order_id={order_code}, delay={unlock_delay}s, created_at={pending.created_at}'
                     ))
                 else:
                     self.stdout.write(f'    -> Đã có trong queue pending_releases, bỏ qua.')
