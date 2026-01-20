@@ -153,12 +153,12 @@ class Command(BaseCommand):
                 existing_order = Order.objects.filter(exchange_order_id=exchange_order_id).first()
                 
                 if existing_order:
-                    # Cập nhật status nếu khác
+                    # Luôn cập nhật status từ API
                     update_fields = []
                     if existing_order.status != new_status:
                         self.stdout.write(f'  - Order {exchange_order_id} status changed: {existing_order.status} -> {new_status}')
-                        existing_order.status = new_status
-                        update_fields.append('status')
+                    existing_order.status = new_status
+                    update_fields.append('status')
                     
                     # Luôn cập nhật detail cho tất cả các lệnh BUY (theo yêu cầu user)
                     order_detail = self.fetch_order_detail(account, exchange_order_id)
