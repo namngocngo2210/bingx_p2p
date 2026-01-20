@@ -103,6 +103,9 @@ def order_list_api(request):
     orders = Order.objects.select_related('account', 'account__platform')
     orders = orders.filter(account_id__in=user_account_ids)
     
+    # Chỉ hiển thị lệnh MUA (trade_type=1)
+    orders = orders.filter(trade_type=1)
+    
     if selected_account_id:
         orders = orders.filter(account_id=selected_account_id)
     if selected_status:
