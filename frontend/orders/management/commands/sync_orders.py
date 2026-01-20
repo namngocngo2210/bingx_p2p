@@ -248,43 +248,49 @@ class Command(BaseCommand):
             self.stdout.write(self.style.WARNING(f'    Lỗi fetch order detail: {e}'))
             return {}
 
+    def remove_accents(self, text):
+        """Bỏ dấu tiếng Việt và chuẩn hóa text"""
+        import unicodedata
+        if not text:
+            return ''
+        # Normalize unicode và bỏ dấu
+        nfkd = unicodedata.normalize('NFD', text)
+        result = ''.join(c for c in nfkd if not unicodedata.combining(c))
+        # Uppercase và bỏ khoảng trắng thừa
+        return result.upper().strip()
+
+    def get_payment_remarks(self, order):
+        """Lấy Payment remarks từ order_detail"""
+        if not order.order_detail:
+            return None
+        
+        payment_methods = order.order_detail.get('userPaymentMethods', [])
+        for method in payment_methods:
+            fields = method.get('fields', [])
+            for field in fields:
+                if field.get('id') == 0 and field.get('name') == 'Payment remarks':
+                    return field.get('value')
+        return None
+
     def check_orders_in_transactions(self):
         """
-        Kiểm tra các sell orders có status=1 có mã lệnh nằm trong content của transactions không.
-        Mã lệnh: 19 ký tự số bắt đầu bằng 15.
-        - Nếu tổng số tiền transactions >= số tiền lệnh: gọi modifyStatus action=3
+        Kiểm tra các sell orders có status=4 có Payment remarks nằm trong content của transactions không.
+        - Match theo Payment remarks (không dấu) từ order_detail
+        - Nếu tổng số tiền transactions >= số tiền lệnh: thêm vào pending_releases
         - Nếu tổng số tiền transactions < số tiền lệnh: skip, chờ chuyển bổ sung
         """
         from decimal import Decimal
         from transactions.models import SystemConfig
         
-        # Lấy config từ database (dùng user đầu tiên có config, hoặc default)
+        # Lấy config từ database
         sys_config = SystemConfig.objects.first()
         unlock_delay = sys_config.unlock_delay if sys_config and sys_config.unlock_delay else 60
         max_unlock_amount = sys_config.max_unlock_amount if sys_config and sys_config.max_unlock_amount else Decimal('0')
         
         self.stdout.write(f'Config: unlock_delay={unlock_delay}s, max_unlock_amount={max_unlock_amount:,.0f}')
         
-        # Lấy 50 transactions gần nhất
+        # Lấy 50 transactions gần nhất và chuẩn hóa content
         recent_transactions = list(Transaction.objects.all()[:50])
-        
-        # Build map: order_code -> list of transactions
-        pattern = r'15\d{17}'  # 15 + 17 số = 19 ký tự
-        order_transactions_map = {}  # order_code -> [(txn, amount), ...]
-        
-        for txn in recent_transactions:
-            if txn.content:
-                matches = re.findall(pattern, txn.content)
-                for order_code in matches:
-                    if order_code not in order_transactions_map:
-                        order_transactions_map[order_code] = []
-                    order_transactions_map[order_code].append(txn)
-        
-        if not order_transactions_map:
-            self.stdout.write('Không tìm thấy mã lệnh nào trong transactions')
-            return []
-        
-        self.stdout.write(f'Tìm thấy {len(order_transactions_map)} mã lệnh trong transactions')
         
         # Lấy sell orders có status=4 (đã thanh toán, trade_type=2 là sell)
         sell_orders = Order.objects.filter(trade_type=2, status=4).select_related('account')
@@ -294,31 +300,49 @@ class Command(BaseCommand):
         
         matched_orders = []
         skipped_orders = []
+        no_remarks_orders = []
         
         for order in sell_orders:
             order_code = str(order.exchange_order_id)
             
-            if order_code not in order_transactions_map:
+            # Lấy Payment remarks từ order_detail
+            payment_remarks = self.get_payment_remarks(order)
+            if not payment_remarks:
+                no_remarks_orders.append(order)
+                self.stdout.write(self.style.WARNING(f'  Order {order_code}: Không có Payment remarks trong order_detail'))
                 continue
             
-            # Kiểm tra max_unlock_amount: nếu > 0 và order vượt quá -> skip
+            # Chuẩn hóa Payment remarks (bỏ dấu)
+            remarks_normalized = self.remove_accents(payment_remarks)
+            self.stdout.write(f'  Order {order_code}: Payment remarks = "{payment_remarks}" -> "{remarks_normalized}"')
+            
+            # Kiểm tra max_unlock_amount
             if max_unlock_amount > 0 and order.amount_fiat > max_unlock_amount:
                 self.stdout.write(self.style.WARNING(
-                    f'  Order {order_code}: Số tiền {order.amount_fiat:,.0f} > max {max_unlock_amount:,.0f}. Skip auto-release.'
+                    f'    Số tiền {order.amount_fiat:,.0f} > max {max_unlock_amount:,.0f}. Skip auto-release.'
                 ))
                 continue
             
-            # Tính tổng số tiền của các transactions khớp mã lệnh
-            txn_list = order_transactions_map[order_code]
-            total_txn_amount = sum(txn.amount for txn in txn_list)
+            # Tìm transactions có content chứa Payment remarks (không dấu)
+            matching_txns = []
+            for txn in recent_transactions:
+                if txn.content:
+                    content_normalized = self.remove_accents(txn.content)
+                    if remarks_normalized in content_normalized:
+                        matching_txns.append(txn)
             
+            if not matching_txns:
+                self.stdout.write(f'    Không tìm thấy transaction nào khớp')
+                continue
+            
+            # Tính tổng số tiền của các transactions khớp
+            total_txn_amount = sum(txn.amount for txn in matching_txns)
             order_amount = order.amount_fiat
             
-            self.stdout.write(f'  Order {order_code}: Lệnh={order_amount:,.0f}, Transactions={total_txn_amount:,.0f} ({len(txn_list)} giao dịch)')
+            self.stdout.write(f'    Lệnh={order_amount:,.0f}, Transactions={total_txn_amount:,.0f} ({len(matching_txns)} giao dịch)')
             
             if total_txn_amount >= order_amount:
                 # Đủ tiền -> thêm vào queue pending_releases
-                # Kiểm tra đã có pending cho order này chưa (đã xử lý hoặc chưa)
                 existing_pending = PendingRelease.objects.filter(order=order).exists()
                 if not existing_pending:
                     pending = PendingRelease.objects.create(order=order, delay=unlock_delay)
@@ -335,7 +359,7 @@ class Command(BaseCommand):
                 diff = order_amount - total_txn_amount
                 self.stdout.write(self.style.WARNING(f'    -> THIẾU {diff:,.0f}. Skip, chờ chuyển bổ sung.'))
         
-        self.stdout.write(f'Tổng: {len(matched_orders)} orders thêm vào queue, {len(skipped_orders)} orders chờ bổ sung')
+        self.stdout.write(f'Tổng: {len(matched_orders)} orders thêm vào queue, {len(skipped_orders)} orders chờ bổ sung, {len(no_remarks_orders)} orders không có remarks')
         return matched_orders
 
     def call_modify_status(self, order, action):
