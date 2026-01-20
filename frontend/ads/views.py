@@ -134,6 +134,12 @@ class AdsListView(LoginRequiredMixin, ListView):
     context_object_name = 'ads'
     paginate_by = 20
 
+    def get_template_names(self):
+        # HTMX request -> return partial template only
+        if self.request.headers.get('HX-Request'):
+            return ['ads/_content.html']
+        return [self.template_name]
+
     def get_queryset(self):
         queryset = super().get_queryset().select_related('account')
         account_id = self.request.GET.get('account')

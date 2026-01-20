@@ -18,7 +18,13 @@ import pytz
 def dashboard_view(request):
     """Dashboard page với account selector"""
     accounts = Account.objects.filter(user=request.user, is_active=True).select_related('platform')
-    return render(request, 'dashboard.html', {'accounts': list(accounts)})
+    context = {'accounts': list(accounts)}
+    
+    # HTMX request -> return partial template only
+    if request.headers.get('HX-Request'):
+        return render(request, 'dashboard/_content.html', context)
+    
+    return render(request, 'dashboard.html', context)
 
 
 @login_required

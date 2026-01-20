@@ -88,6 +88,11 @@ def order_list(request):
         'accounts': accounts,
         'status_choices': status_choices,
     }
+    
+    # HTMX request -> return partial template only
+    if request.headers.get('HX-Request'):
+        return render(request, 'orders/_content.html', context)
+    
     return render(request, 'orders/list.html', context)
 
 

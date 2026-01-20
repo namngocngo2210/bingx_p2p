@@ -1,0 +1,65 @@
+<!-- Buy Stats -->
+<div class="section-header">
+    <h3><i class="fas fa-shopping-cart"></i> Giao dịch MUA</h3>
+</div>
+<div class="stats-grid">
+    <div class="stat-card">
+        <h3 id="buyTotal">{{ buy.total|default:0 }}</h3>
+        <p>Tổng số</p>
+    </div>
+    <div class="stat-card stat-success">
+        <h3 id="buyDone">{{ buy.done|default:0 }}</h3>
+        <p>Hoàn thành</p>
+    </div>
+    <div class="stat-card stat-danger">
+        <h3 id="buyCancel">{{ buy.cancel|default:0 }}</h3>
+        <p>Đã hủy</p>
+    </div>
+    <div class="stat-card stat-info">
+        <h3 id="buyUsdt">{{ buy.usdt|default:0|floatformat:2 }}</h3>
+        <p>USDT đã mua</p>
+    </div>
+    <div class="stat-card">
+        <h3 id="buyAvgPrice">{{ buy.avg_price|default:0|floatformat:0 }}</h3>
+        <p>Giá TB (VND)</p>
+    </div>
+</div>
+
+<!-- Sell Stats -->
+<div class="section-header">
+    <h3><i class="fas fa-coins"></i> Giao dịch BÁN</h3>
+</div>
+<div class="stats-grid">
+    <div class="stat-card">
+        <h3 id="sellTotal">{{ sell.total|default:0 }}</h3>
+        <p>Tổng số</p>
+    </div>
+    <div class="stat-card stat-success">
+        <h3 id="sellDone">{{ sell.done|default:0 }}</h3>
+        <p>Hoàn thành</p>
+    </div>
+    <div class="stat-card stat-danger">
+        <h3 id="sellCancel">{{ sell.cancel|default:0 }}</h3>
+        <p>Đã hủy</p>
+    </div>
+    <div class="stat-card stat-info">
+        <h3 id="sellUsdt">{{ sell.usdt|default:0|floatformat:2 }}</h3>
+        <p>USDT đã bán</p>
+    </div>
+    <div class="stat-card">
+        <h3 id="sellAvgPrice">{{ sell.avg_price|default:0|floatformat:0 }}</h3>
+        <p>Giá TB (VND)</p>
+    </div>
+</div>
+
+<!-- Summary -->
+<div class="card summary-card">
+    <div class="summary-row">
+        <span>Tổng USDT giao dịch:</span>
+        <strong id="totalUsdt">{{ total_usdt|default:0|floatformat:2 }} USDT</strong>
+    </div>
+    <div class="summary-row">
+        <span>Chênh lệch giá (Bán - Mua):</span>
+        <strong id="priceDiff" class="{% if price_diff >= 0 %}text-success{% else %}text-danger{% endif %}">{{ price_diff|default:0|floatformat:0 }} VND</strong>
+    </div>
+</div>

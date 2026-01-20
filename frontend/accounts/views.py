@@ -29,6 +29,11 @@ def account_list(request):
         'accounts': accounts,
         'config_form': config_form
     }
+    
+    # HTMX request -> return partial template only
+    if request.headers.get('HX-Request'):
+        return render(request, 'accounts/_content.html', context)
+    
     return render(request, 'accounts/list.html', context)
 
 

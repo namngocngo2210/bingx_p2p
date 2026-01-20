@@ -1,0 +1,316 @@
+<script>
+(function() {
+    // Avoid re-declaration on HTMX swap
+    if (window._adsScriptLoaded) return;
+    window._adsScriptLoaded = true;
+
+    let autoRefreshInterval = null;
+    let deleteId = null;
+
+    function openModal() {
+        const modal = document.getElementById('createAdModal');
+        if (modal) modal.style.display = 'block';
+    }
+    
+    function closeModal() {
+        const modal = document.getElementById('createAdModal');
+        if (modal) modal.style.display = 'none';
+    }
+
+    async function refreshAds() {
+        const accountSelect = document.querySelector('select[name="account"]');
+        const account = accountSelect ? accountSelect.value : '';
+        const search = document.getElementById('searchInput')?.value.trim() || '';
+
+        const params = new URLSearchParams();
+        if (account) params.set('account', account);
+        if (search) params.set('search', search);
+
+        try {
+            const response = await fetch('{% url "ads:api_list" %}?' + params.toString());
+            const data = await response.json();
+
+            if (data.success) {
+                const tbody = document.getElementById('adsBody');
+                if (!tbody) return;
+                if (data.ads.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: #6b7280; padding: 2rem;">Chưa có quảng cáo nào.</td></tr>';
+                } else {
+                    tbody.innerHTML = data.ads.map(ad => `
+                        <tr style="border-bottom: 1px solid #eee;">
+                            <td data-label="Mã QC" style="padding: 12px; text-align: center;">${ad.advert_no}</td>
+                            <td data-label="Tài khoản" style="padding: 12px; text-align: center;">
+                                <span class="badge" style="background: #f3f4f6; color: #374151; padding: 4px 8px; border-radius: 4px; font-size: 0.85em;">${ad.account_label}</span>
+                            </td>
+                            <td data-label="Loại" style="padding: 12px; text-align: center;">
+                                <div style="display: flex; align-items: center; justify-content: center; gap: 5px;">
+                                    <select class="trade-type-select form-select" data-id="${ad.id}"
+                                        style="padding: 4px; border: 1px solid #ddd; border-radius: 4px; font-weight: 600; font-size: 0.9em; ${ad.trade_type == 1 ? 'color: #10b981; border-color: #10b981;' : 'color: #ef4444; border-color: #ef4444;'}">
+                                        <option value="1" ${ad.trade_type == 1 ? 'selected' : ''} style="color: #10b981; font-weight: 600;">MUA</option>
+                                        <option value="2" ${ad.trade_type == 2 ? 'selected' : ''} style="color: #ef4444; font-weight: 600;">BÁN</option>
+                                    </select>
+                                    <span class="status-icon"></span>
+                                </div>
+                            </td>
+                            <td data-label="Giá" style="padding: 12px; text-align: center; font-weight: 600;">${ad.price_formatted} VND</td>
+                            <td data-label="Step" style="padding: 12px; text-align: center; color: #6b7280;">
+                                <div style="display: flex; align-items: center; justify-content: center; gap: 5px;">
+                                    <input type="number" step="1" class="step-input" data-id="${ad.id}" value="${Math.round(ad.price_step)}"
+                                        style="width: 80px; text-align: center; padding: 4px; border: 1px solid #ddd; border-radius: 4px;">
+                                    <span class="status-icon"></span>
+                                </div>
+                            </td>
+                            <td data-label="Trạng thái" style="padding: 12px; display: flex; align-items: center; justify-content: center;">
+                                <label class="switch">
+                                    <input type="checkbox" class="status-toggle-checkbox" data-id="${ad.id}" ${ad.status == 1 ? 'checked' : ''}>
+                                    <span class="slider"></span>
+                                </label>
+                            </td>
+                            <td data-label="Hành động" style="padding: 12px; text-align: center;">
+                                <button onclick="deleteAd(${ad.id})"
+                                    style="background: #fee2e2; color: #b91c1c; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer;"
+                                    title="Xóa quảng cáo"><i class="fas fa-trash"></i></button>
+                            </td>
+                        </tr>
+                    `).join('');
+                }
+            }
+        } catch (err) {
+            console.error('Refresh error:', err);
+        }
+    }
+
+    function startAutoRefresh() {
+        if (autoRefreshInterval) clearInterval(autoRefreshInterval);
+        autoRefreshInterval = setInterval(refreshAds, 2000);
+    }
+
+    function initAdsPage() {
+        const adsBody = document.getElementById('adsBody');
+        if (!adsBody) return;
+        
+        startAutoRefresh();
+        
+        // Event Delegation for Inline Edits
+        adsBody.addEventListener('change', async function (e) {
+            const target = e.target;
+            const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]')?.value || '';
+
+            if (target.classList.contains('step-input')) {
+                const adId = target.dataset.id;
+                const newStep = parseFloat(target.value);
+                const statusSpan = target.nextElementSibling;
+                if (statusSpan) statusSpan.innerHTML = '<i class="fas fa-spinner fa-spin" style="color: #6b7280;"></i>';
+
+                try {
+                    const response = await fetch(`/ads/${adId}/update-step/`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+                        body: JSON.stringify({ step: newStep })
+                    });
+                    const result = await response.json();
+                    if (result.success && statusSpan) {
+                        statusSpan.innerHTML = '<i class="fas fa-check" style="color: #10b981;"></i>';
+                        setTimeout(() => { statusSpan.innerHTML = ''; }, 2000);
+                    } else if (statusSpan) {
+                        statusSpan.innerHTML = '<i class="fas fa-times" style="color: #ef4444;"></i>';
+                        alert('Lỗi: ' + result.error);
+                    }
+                } catch (error) {
+                    if (statusSpan) statusSpan.innerHTML = '<i class="fas fa-times" style="color: #ef4444;"></i>';
+                    alert('Có lỗi xảy ra khi cập nhật');
+                }
+            }
+
+            if (target.classList.contains('trade-type-select')) {
+                const adId = target.dataset.id;
+                const newType = parseInt(target.value);
+                const statusSpan = target.nextElementSibling;
+                if (statusSpan) statusSpan.innerHTML = '<i class="fas fa-spinner fa-spin" style="color: #6b7280;"></i>';
+                target.disabled = true;
+
+                try {
+                    const response = await fetch(`/ads/${adId}/update-trade-type/`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+                        body: JSON.stringify({ trade_type: newType })
+                    });
+                    const result = await response.json();
+                    if (result.success && statusSpan) {
+                        statusSpan.innerHTML = '<i class="fas fa-check" style="color: #10b981;"></i>';
+                        setTimeout(() => { statusSpan.innerHTML = ''; }, 2000);
+                        target.style.color = newType === 1 ? '#10b981' : '#ef4444';
+                        target.style.borderColor = newType === 1 ? '#10b981' : '#ef4444';
+                    } else if (statusSpan) {
+                        statusSpan.innerHTML = '<i class="fas fa-times" style="color: #ef4444;"></i>';
+                        alert('Lỗi: ' + result.error);
+                    }
+                } catch (error) {
+                    if (statusSpan) statusSpan.innerHTML = '<i class="fas fa-times" style="color: #ef4444;"></i>';
+                    alert('Có lỗi xảy ra khi cập nhật');
+                } finally { target.disabled = false; }
+            }
+
+            if (target.classList.contains('status-toggle-checkbox')) {
+                const adId = target.dataset.id;
+                const isChecked = target.checked;
+                target.disabled = true;
+
+                try {
+                    const response = await fetch(`/ads/${adId}/toggle-status/`, {
+                        method: 'POST',
+                        headers: { 'X-CSRFToken': csrfToken, 'Content-Type': 'application/json' }
+                    });
+                    const data = await response.json();
+                    if (data.success) {
+                        const newStatus = data.new_status;
+                        if ((newStatus === 1 && !isChecked) || (newStatus === 0 && isChecked)) {
+                            target.checked = (newStatus === 1);
+                        }
+                    } else {
+                        alert('Lỗi: ' + (data.error || 'Unknown'));
+                        target.checked = !isChecked;
+                    }
+                } catch (error) {
+                    alert('Lỗi kết nối');
+                    target.checked = !isChecked;
+                } finally { target.disabled = false; }
+            }
+        });
+
+        // Close modals when click outside
+        window.onclick = function (event) {
+            const createModal = document.getElementById('createAdModal');
+            const deleteModal = document.getElementById('deleteAdModal');
+            if (event.target == createModal) closeModal();
+            if (event.target == deleteModal) closeDeleteModal();
+        }
+
+        // Handle Create Form Submit
+        const createForm = document.getElementById('createAdForm');
+        if (createForm) {
+            let isSubmitting = false;
+            createForm.addEventListener('submit', async function (e) {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                if (isSubmitting) return;
+                isSubmitting = true;
+
+                const btn = document.getElementById('submitBtn');
+                const originalText = btn?.innerHTML || '';
+                if (btn) {
+                    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Đang xử lý...';
+                    btn.disabled = true;
+                }
+
+                const errDiv = document.getElementById('formErrors');
+                if (errDiv) {
+                    errDiv.style.display = 'none';
+                    errDiv.innerHTML = '';
+                }
+
+                const formData = new FormData(this);
+
+                try {
+                    const response = await fetch(this.action, {
+                        method: 'POST',
+                        body: formData,
+                        headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                    });
+                    const data = await response.json();
+
+                    if (data.success) {
+                        htmx.ajax('GET', window.location.href, {target: '#main-content', swap: 'innerHTML'});
+                        closeModal();
+                    } else if (errDiv) {
+                        let msg = '';
+                        if (data.errors) {
+                            for (const [key, errors] of Object.entries(data.errors)) {
+                                msg += `<p style="margin: 0 0 5px;"><strong>${key}:</strong> ${errors.join(', ')}</p>`;
+                            }
+                        } else {
+                            msg = 'Có lỗi xảy ra';
+                        }
+                        errDiv.innerHTML = msg;
+                        errDiv.style.display = 'block';
+                    }
+                } catch (error) {
+                    console.error(error);
+                    alert('Có lỗi kết nối xảy ra');
+                } finally {
+                    isSubmitting = false;
+                    if (btn) {
+                        btn.innerHTML = originalText;
+                        btn.disabled = false;
+                    }
+                }
+            });
+        }
+    }
+
+    function deleteAd(id) {
+        deleteId = id;
+        const modal = document.getElementById('deleteAdModal');
+        if (modal) modal.style.display = 'block';
+    }
+
+    function closeDeleteModal() {
+        deleteId = null;
+        const modal = document.getElementById('deleteAdModal');
+        if (modal) modal.style.display = 'none';
+    }
+
+    async function executeDelete() {
+        if (!deleteId) return;
+        const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]')?.value || '';
+
+        const btn = document.getElementById('confirmDeleteBtn');
+        const originalText = btn?.innerHTML || '';
+        if (btn) {
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Đang xóa...';
+            btn.disabled = true;
+        }
+
+        try {
+            const response = await fetch(`/ads/${deleteId}/delete/`, {
+                method: 'POST',
+                headers: { 'X-CSRFToken': csrfToken, 'Content-Type': 'application/json' }
+            });
+            const data = await response.json();
+
+            if (data.success) {
+                htmx.ajax('GET', window.location.href, {target: '#main-content', swap: 'innerHTML'});
+                closeDeleteModal();
+            } else {
+                alert('Lỗi: ' + (data.error || 'Unknown'));
+                closeDeleteModal();
+            }
+        } catch (error) {
+            console.error(error);
+            alert('Lỗi kết nối');
+            closeDeleteModal();
+        } finally {
+            if (btn) {
+                btn.innerHTML = originalText;
+                btn.disabled = false;
+            }
+        }
+    }
+
+    // Init on page load and HTMX swap
+    document.addEventListener('DOMContentLoaded', initAdsPage);
+    document.body.addEventListener('htmx:afterSwap', function(evt) {
+        if (evt.detail.target.id === 'main-content') {
+            initAdsPage();
+        }
+    });
+
+    // Export to global scope for onclick handlers
+    window.openModal = openModal;
+    window.closeModal = closeModal;
+    window.deleteAd = deleteAd;
+    window.closeDeleteModal = closeDeleteModal;
+    window.executeDelete = executeDelete;
+})();
+</script>
+{% csrf_token %}

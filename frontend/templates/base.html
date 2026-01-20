@@ -8,6 +8,9 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <!-- HTMX + Alpine.js for SPA-like experience -->
+    <script src="https://unpkg.com/htmx.org@2.0.4"></script>
+    <script defer src="https://unpkg.com/alpinejs@3.14.8/dist/cdn.min.js"></script>
     <style>
         :root {
             --bg-main: #ffffff;
@@ -399,34 +402,34 @@
             <span>P2P Trading</span>
         </div>
 
-        <ul class="nav-menu">
+        <ul class="nav-menu" hx-target="#main-content" hx-swap="innerHTML show:window:top" hx-push-url="true">
             <li class="nav-item">
-                <a href="{% url 'dashboard' %}" class="nav-link {% if request.path == '/' %}active{% endif %}">
+                <a href="{% url 'dashboard' %}" hx-get="{% url 'dashboard' %}" class="nav-link {% if request.path == '/' %}active{% endif %}">
                     <i class="fas fa-home"></i>
                     <span>Dashboard</span>
                 </a>
             </li>
             <li class="nav-item">
-                <a href="{% url 'orders:list' %}" class="nav-link {% if '/orders/' in request.path %}active{% endif %}">
+                <a href="{% url 'orders:list' %}" hx-get="{% url 'orders:list' %}" class="nav-link {% if '/orders/' in request.path %}active{% endif %}">
                     <i class="fas fa-list-alt"></i>
                     <span>Quản lý lệnh</span>
                 </a>
             </li>
             <li class="nav-item">
-                <a href="{% url 'ads:list' %}" class="nav-link {% if '/ads/' in request.path %}active{% endif %}">
+                <a href="{% url 'ads:list' %}" hx-get="{% url 'ads:list' %}" class="nav-link {% if '/ads/' in request.path %}active{% endif %}">
                     <i class="fas fa-bullhorn"></i>
                     <span>Quản lý quảng cáo</span>
                 </a>
             </li>
             <li class="nav-item">
-                <a href="{% url 'transactions:list' %}"
+                <a href="{% url 'transactions:list' %}" hx-get="{% url 'transactions:list' %}"
                     class="nav-link {% if '/transactions/' in request.path %}active{% endif %}">
                     <i class="fas fa-exchange-alt"></i>
                     <span>Quản lý giao dịch</span>
                 </a>
             </li>
             <li class="nav-item">
-                <a href="{% url 'accounts:list' %}"
+                <a href="{% url 'accounts:list' %}" hx-get="{% url 'accounts:list' %}"
                     class="nav-link {% if '/accounts/' in request.path %}active{% endif %}">
                     <i class="fas fa-cog"></i>
                     <span>Cấu hình</span>
@@ -462,7 +465,9 @@
 
     <!-- Main Content -->
     <main class="{% if user.is_authenticated %}main-content{% endif %}">
-        {% block content %}{% endblock %}
+        <div id="main-content">
+            {% block content %}{% endblock %}
+        </div>
     </main>
 
     <script>
@@ -472,6 +477,38 @@
             sidebar.classList.toggle('open');
             overlay.classList.toggle('active');
         }
+
+        // HTMX: Update active nav link after navigation
+        document.body.addEventListener('htmx:afterSwap', function(evt) {
+            // Close mobile sidebar after navigation
+            const sidebar = document.querySelector('.sidebar');
+            const overlay = document.querySelector('.sidebar-overlay');
+            if (sidebar) sidebar.classList.remove('open');
+            if (overlay) overlay.classList.remove('active');
+
+            // Update active nav link
+            const currentPath = window.location.pathname;
+            document.querySelectorAll('.nav-link').forEach(link => {
+                link.classList.remove('active');
+                const href = link.getAttribute('href');
+                if (href === currentPath || (href !== '/' && currentPath.startsWith(href))) {
+                    link.classList.add('active');
+                }
+            });
+        });
+
+        // HTMX: Handle browser back/forward
+        document.body.addEventListener('htmx:historyRestore', function(evt) {
+            // Update active nav link on history navigation
+            const currentPath = window.location.pathname;
+            document.querySelectorAll('.nav-link').forEach(link => {
+                link.classList.remove('active');
+                const href = link.getAttribute('href');
+                if (href === currentPath || (href !== '/' && currentPath.startsWith(href))) {
+                    link.classList.add('active');
+                }
+            });
+        });
     </script>
     {% block extra_js %}{% endblock %}
 </body>
