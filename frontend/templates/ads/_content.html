@@ -1,0 +1,141 @@
+{% load humanize l10n %}
+{% include 'ads/_styles.html' %}
+<div class="card">
+    <!-- Filter Section -->
+    <div class="filter-section"
+        style="margin-bottom: 25px; background: #fff; padding: 15px; border-radius: 12px; border: 1px solid #f1f5f9; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 15px; box-shadow: 0 1px 3px rgba(0,0,0,0.02);">
+        <div style="display: flex; align-items: center; gap: 15px; flex-wrap: wrap; flex: 1;">
+            <!-- Account Filter -->
+            <select name="account" class="form-select"
+                hx-get="{% url 'ads:list' %}"
+                hx-target="#main-content"
+                hx-push-url="true"
+                hx-include="[name='search']"
+                style="padding: 9px 12px; border-radius: 8px; border: 1px solid #e2e8f0; font-size: 0.95em; min-width: 200px; cursor: pointer; background-color: #f8fafc;">
+                <option value="">-- Tất cả tài khoản --</option>
+                {% for acc in accounts %}
+                <option value="{{ acc.id }}" {% if selected_account|stringformat:"s" == acc.id|stringformat:"s" %}selected{% endif %}>{{ acc.label }} ({{ acc.platform.name }})</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+            <!-- Search Box -->
+            <div style="position: relative; display: flex; align-items: center;">
+                <input type="text" id="searchInput" name="search" class="form-input"
+                    style="padding: 9px 12px 9px 36px; border-radius: 8px; border: 1px solid #e2e8f0; width: 220px; font-size: 0.95em; outline: none; transition: border-color 0.2s;"
+                    placeholder="Tìm theo mã QC..." value="{{ search_query|default:'' }}">
+                <i class="fas fa-search" style="position: absolute; left: 12px; color: #94a3b8; font-size: 0.9em;"></i>
+                <button type="button"
+                    hx-get="{% url 'ads:list' %}"
+                    hx-target="#main-content"
+                    hx-push-url="true"
+                    hx-include="[name='account'], [name='search']"
+                    style="position: absolute; right: 4px; background: #334155; color: white; padding: 5px 10px; border-radius: 6px; border: none; cursor: pointer; font-size: 0.85em; font-weight: 500;">
+                    Lọc
+                </button>
+            </div>
+
+            <!-- Create Button -->
+            <a href="#" onclick="openModal(); return false;"
+                style="background: #2563eb; color: white; padding: 10px 20px; border-radius: 8px; text-decoration: none; display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 0.95em; box-shadow: 0 4px 6px -1px rgba(37, 99, 235, 0.2); transition: all 0.2s;">
+                <i class="fas fa-plus-circle"></i> <span>Thêm quảng cáo</span>
+            </a>
+        </div>
+    </div>
+
+    <!-- Table -->
+    <div class="table-responsive">
+        <table class="table" style="width: 100%; border-collapse: collapse;">
+            <thead>
+                <tr style="text-align: center; border-bottom: 2px solid #eee;">
+                    <th style="padding: 12px; text-align: center;">Mã QC</th>
+                    <th style="padding: 12px; text-align: center;">Tài khoản</th>
+                    <th style="padding: 12px; text-align: center;">Loại</th>
+                    <th style="padding: 12px; text-align: center;">Giá</th>
+                    <th style="padding: 12px; text-align: center;">Step</th>
+                    <th style="padding: 12px; text-align: center;">Trạng thái</th>
+                    <th style="padding: 12px; text-align: center;">Hành động</th>
+                </tr>
+            </thead>
+            <tbody id="adsBody">
+                {% for ad in ads %}
+                <tr style="border-bottom: 1px solid #eee;">
+                    <td data-label="Mã QC" style="padding: 12px; text-align: center;">{{ ad.advert_no|unlocalize }}</td>
+                    <td data-label="Tài khoản" style="padding: 12px; text-align: center;">
+                        <span class="badge" style="background: #f3f4f6; color: #374151; padding: 4px 8px; border-radius: 4px; font-size: 0.85em;">
+                            {{ ad.account.label }}
+                        </span>
+                    </td>
+                    <td data-label="Loại" style="padding: 12px; text-align: center;">
+                        <div style="display: flex; align-items: center; justify-content: center; gap: 5px;">
+                            <select class="trade-type-select form-select" data-id="{{ ad.id }}"
+                                style="padding: 4px; border: 1px solid #ddd; border-radius: 4px; font-weight: 600; font-size: 0.9em; {% if ad.trade_type == 1 %}color: #10b981; border-color: #10b981;{% else %}color: #ef4444; border-color: #ef4444;{% endif %}">
+                                <option value="1" {% if ad.trade_type == 1 %}selected{% endif %} style="color: #10b981; font-weight: 600;">MUA</option>
+                                <option value="2" {% if ad.trade_type == 2 %}selected{% endif %} style="color: #ef4444; font-weight: 600;">BÁN</option>
+                            </select>
+                            <span class="status-icon"></span>
+                        </div>
+                    </td>
+                    <td data-label="Giá" style="padding: 12px; text-align: center; font-weight: 600;">
+                        {{ ad.price|floatformat:0|intcomma }} VND
+                    </td>
+                    <td data-label="Step" style="padding: 12px; text-align: center; color: #6b7280;">
+                        <div style="display: flex; align-items: center; justify-content: center; gap: 5px;">
+                            <input type="number" step="1" class="step-input" data-id="{{ ad.id }}"
+                                value="{{ ad.price_step|stringformat:'.0f' }}"
+                                style="width: 80px; text-align: center; padding: 4px; border: 1px solid #ddd; border-radius: 4px;">
+                            <span class="status-icon"></span>
+                        </div>
+                    </td>
+                    <td data-label="Trạng thái" style="padding: 12px; display: flex; align-items: center; justify-content: center;">
+                        <label class="switch">
+                            <input type="checkbox" class="status-toggle-checkbox" data-id="{{ ad.id }}" {% if ad.status == 1 %}checked{% endif %}>
+                            <span class="slider"></span>
+                        </label>
+                    </td>
+                    <td data-label="Hành động" style="padding: 12px; text-align: center;">
+                        <button onclick="deleteAd({{ ad.id }})"
+                            style="background: #fee2e2; color: #b91c1c; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer;"
+                            title="Xóa quảng cáo">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="7" style="padding: 24px; text-align: center; color: #6b7280;">
+                        Không tìm thấy quảng cáo nào.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Pagination -->
+    {% if is_paginated %}
+    <div class="pagination" style="margin-top: 20px; display: flex; gap: 8px; justify-content: center;">
+        {% if page_obj.has_previous %}
+        <a href="?page={{ page_obj.previous_page_number }}{% if selected_account %}&account={{ selected_account }}{% endif %}"
+            hx-get="{% url 'ads:list' %}?page={{ page_obj.previous_page_number }}{% if selected_account %}&account={{ selected_account }}{% endif %}"
+            hx-target="#main-content"
+            hx-push-url="true"
+            style="padding: 8px 12px; border: 1px solid #ddd; border-radius: 4px; text-decoration: none; color: #333;">&laquo; Trước</a>
+        {% endif %}
+
+        <span style="padding: 8px 12px;">Trang {{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>
+
+        {% if page_obj.has_next %}
+        <a href="?page={{ page_obj.next_page_number }}{% if selected_account %}&account={{ selected_account }}{% endif %}"
+            hx-get="{% url 'ads:list' %}?page={{ page_obj.next_page_number }}{% if selected_account %}&account={{ selected_account }}{% endif %}"
+            hx-target="#main-content"
+            hx-push-url="true"
+            style="padding: 8px 12px; border: 1px solid #ddd; border-radius: 4px; text-decoration: none; color: #333;">Sau &raquo;</a>
+        {% endif %}
+    </div>
+    {% endif %}
+</div>
+
+{% include 'ads/_modal.html' %}
+{% include 'ads/_scripts.html' %}

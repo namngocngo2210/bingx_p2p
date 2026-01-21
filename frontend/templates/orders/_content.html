@@ -1,0 +1,146 @@
+{% load humanize l10n %}
+<div class="page-header">
+    <h2 class="page-title">Danh sách lệnh</h2>
+    <p class="page-subtitle">Theo dõi các lệnh P2P từ sàn giao dịch</p>
+</div>
+
+<!-- Filters -->
+<div class="filters card" style="margin-bottom: 1rem; display: flex; gap: 1rem; align-items: center;"
+    x-data="{ account: '{{ request.GET.account|default:'' }}', status: '{{ request.GET.status|default:'1' }}' }">
+    <div class="filter-group">
+        <label>Tài khoản:</label>
+        <select id="accountFilter" class="form-input" style="width: auto;"
+            x-model="account"
+            hx-get="{% url 'orders:list' %}"
+            hx-target="#main-content"
+            hx-push-url="true"
+            hx-include="[name='status'], [name='search']"
+            name="account">
+            <option value="">Tất cả</option>
+            {% for acc in accounts %}
+            <option value="{{ acc.id }}" {% if acc.is_selected %} selected{% endif %}>
+                {{ acc.label|default:"Không tên" }} ({{ acc.platform.name }})
+            </option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="filter-group">
+        <label>Trạng thái:</label>
+        <select id="statusFilter" class="form-input" style="width: auto;"
+            x-model="status"
+            hx-get="{% url 'orders:list' %}"
+            hx-target="#main-content"
+            hx-push-url="true"
+            hx-include="[name='account'], [name='search']"
+            name="status">
+            <option value="">Tất cả</option>
+            {% for value, label, is_selected in status_choices %}
+            <option value="{{ value }}" {% if is_selected %} selected{% endif %}>
+                {{ label }}
+            </option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="filter-group">
+        <label>Tìm mã lệnh:</label>
+        <input type="text" id="searchInput" class="form-input" style="width: 200px;" 
+            placeholder="Nhập mã lệnh..." value="{{ request.GET.search|default:'' }}" name="search">
+        <button type="button" class="btn btn-sm" 
+            style="padding: 0.5rem 0.75rem; background: #1a1a1a; color: #fff; border: none; border-radius: 0.375rem; cursor: pointer;"
+            hx-get="{% url 'orders:list' %}"
+            hx-target="#main-content"
+            hx-push-url="true"
+            hx-include="[name='account'], [name='status'], [name='search']">
+            <i class="fas fa-search"></i>
+        </button>
+    </div>
+    <div class="filter-group" style="margin-left: auto;">
+        <span id="lastUpdate" style="color: #6b7280; font-size: 0.875rem;"></span>
+        <label style="margin-left: 1rem;">
+            <input type="checkbox" id="autoRefresh" checked> Tự động cập nhật
+        </label>
+    </div>
+</div>
+
+<!-- Orders Table -->
+<div class="card" id="ordersTableContainer"
+    hx-get="{% url 'orders:list' %}?{{ request.GET.urlencode }}"
+    hx-trigger="every 30s [document.getElementById('autoRefresh').checked]"
+    hx-target="#main-content"
+    hx-swap="innerHTML">
+    <table class="table" id="ordersTable">
+        <thead>
+            <tr>
+                <th>Mã lệnh</th>
+                <th>Số lượng</th>
+                <th>Giá</th>
+                <th>Tổng tiền</th>
+                <th>Trạng thái</th>
+                <th>Thời gian</th>
+                <th>Người bán</th>
+                <th>Thao tác</th>
+            </tr>
+        </thead>
+        <tbody id="ordersBody">
+            {% for order in orders %}
+            <tr>
+                <td data-label="Mã lệnh"><code>{{ order.exchange_order_id|unlocalize }}</code></td>
+                <td data-label="Số lượng">{{ order.formatted_amount_token }} {{ order.asset }}</td>
+                <td data-label="Giá">{{ order.formatted_price }} {{ order.fiat_unit }}</td>
+                <td data-label="Tổng tiền"><strong>{{ order.formatted_amount_fiat }} {{ order.fiat_unit }}</strong></td>
+                <td data-label="Trạng thái"><span class="badge badge-{{ order.status_color }}">{{ order.get_status_display }}</span></td>
+                <td data-label="Thời gian">
+                    {% if order.status == 1 and order.remaining_seconds > 0 %}
+                    <span class="countdown-timer" data-seconds="{{ order.remaining_seconds|stringformat:'s' }}">
+                        <!-- JS will init immediately -->
+                    </span>
+                    {% else %}
+                    {{ order.created_at_exchange|date:"d/m H:i" }}
+                    {% endif %}
+                </td>
+                <td data-label="Người bán"><strong>{{ order.seller_nickname }}</strong></td>
+                <td data-label="Thao tác">
+                    <button class="btn btn-sm btn-info" onclick="showOrderDetail('{{ order.exchange_order_id|unlocalize }}')">
+                        Xem
+                    </button>
+                </td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="9" style="text-align: center; color: #6b7280; padding: 2rem;">
+                    Chưa có lệnh nào.
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <!-- Pagination -->
+    {% if orders.has_other_pages %}
+    <div style="display: flex; justify-content: center; margin-top: 1rem; gap: 0.5rem;">
+        {% if orders.has_previous %}
+        <a href="?page={{ orders.previous_page_number }}{% if request.GET.account %}&account={{ request.GET.account }}{% endif %}{% if request.GET.status %}&status={{ request.GET.status }}{% endif %}"
+            hx-get="{% url 'orders:list' %}?page={{ orders.previous_page_number }}{% if request.GET.account %}&account={{ request.GET.account }}{% endif %}{% if request.GET.status %}&status={{ request.GET.status }}{% endif %}"
+            hx-target="#main-content"
+            hx-push-url="true"
+            class="btn btn-secondary" style="padding: 0.75rem 1.5rem; font-size: 1rem;">&laquo; Trước</a>
+        {% endif %}
+
+        <span class="btn" style="background:none; border:none; font-size: 1rem; padding: 0.75rem;">
+            Trang {{ orders.number }} / {{ orders.paginator.num_pages }}
+        </span>
+
+        {% if orders.has_next %}
+        <a href="?page={{ orders.next_page_number }}{% if request.GET.account %}&account={{ request.GET.account }}{% endif %}{% if request.GET.status %}&status={{ request.GET.status }}{% endif %}"
+            hx-get="{% url 'orders:list' %}?page={{ orders.next_page_number }}{% if request.GET.account %}&account={{ request.GET.account }}{% endif %}{% if request.GET.status %}&status={{ request.GET.status }}{% endif %}"
+            hx-target="#main-content"
+            hx-push-url="true"
+            class="btn btn-secondary" style="padding: 0.75rem 1.5rem; font-size: 1rem;">Sau &raquo;</a>
+        {% endif %}
+    </div>
+    {% endif %}
+</div>
+
+{% include 'orders/_styles.html' %}
+{% include 'orders/_scripts.html' %}
+{% include 'orders/_modal.html' %}

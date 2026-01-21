@@ -1,0 +1,161 @@
+<script>
+(function() {
+    // Avoid re-declaration on HTMX swap
+    if (window._accountsScriptLoaded) return;
+    window._accountsScriptLoaded = true;
+
+    let deleteAccountId = null;
+
+    function initAccountsPage() {
+        // Attach click handlers to all delete buttons
+        document.querySelectorAll('.delete-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                const id = this.dataset.id;
+                const label = this.dataset.label;
+                const platform = this.dataset.platform;
+                showDeleteModal(id, label, platform);
+            });
+        });
+
+        // Re-attach modal close on outside click
+        const deleteModal = document.getElementById('deleteModal');
+        if (deleteModal) {
+            deleteModal.addEventListener('click', function(e) {
+                if (e.target === this) closeDeleteModal();
+            });
+        }
+
+        // Re-attach confirmDeleteBtn
+        const confirmBtn = document.getElementById('confirmDeleteBtn');
+        if (confirmBtn) {
+            confirmBtn.addEventListener('click', function() {
+                if (!deleteAccountId) return;
+                
+                const btn = this;
+                const originalText = btn.innerHTML;
+                btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Đang xóa...';
+                btn.disabled = true;
+
+                fetch(`/accounts/delete/${deleteAccountId}/`, {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]')?.value || '',
+                        'Content-Type': 'application/x-www-form-urlencoded'
+                    }
+                })
+                .then(response => {
+                    if (response.ok || response.redirected) {
+                        htmx.ajax('GET', window.location.href, {target: '#main-content', swap: 'innerHTML'});
+                        closeDeleteModal();
+                    } else {
+                        throw new Error('Xóa thất bại');
+                    }
+                })
+                .catch(err => {
+                    alert('Lỗi: ' + err.message);
+                    btn.innerHTML = originalText;
+                    btn.disabled = false;
+                });
+            });
+        }
+
+        // Auto load config
+        loadConfig();
+    }
+
+    function showDeleteModal(id, label, platform) {
+        deleteAccountId = id;
+        const labelEl = document.getElementById('deleteAccountLabel');
+        const platformEl = document.getElementById('deleteAccountPlatform');
+        const modalEl = document.getElementById('deleteModal');
+        if (labelEl) labelEl.textContent = label;
+        if (platformEl) platformEl.textContent = platform;
+        if (modalEl) modalEl.style.display = 'flex';
+    }
+
+    function closeDeleteModal() {
+        deleteAccountId = null;
+        const modal = document.getElementById('deleteModal');
+        if (modal) modal.style.display = 'none';
+    }
+
+    // ========== Config JSON Editor ==========
+    function showStatus(msg, isError = false) {
+        const configStatus = document.getElementById('configStatus');
+        if (configStatus) {
+            configStatus.innerHTML = `<span style="color: ${isError ? '#dc2626' : '#16a34a'}; font-size: 0.875rem;">${msg}</span>`;
+            setTimeout(() => configStatus.innerHTML = '', 3000);
+        }
+    }
+
+    function loadConfig() {
+        const configEditor = document.getElementById('configEditor');
+        if (!configEditor) return;
+        
+        configEditor.value = 'Đang tải...';
+        fetch('/accounts/api/config/')
+            .then(r => r.json())
+            .then(data => {
+                if (data.success) {
+                    configEditor.value = JSON.stringify(data.config, null, 4);
+                    showStatus('✓ Đã tải config thành công');
+                } else {
+                    configEditor.value = '';
+                    showStatus('✗ ' + (data.error || 'Lỗi tải config'), true);
+                }
+            })
+            .catch(err => {
+                configEditor.value = '';
+                showStatus('✗ Lỗi kết nối: ' + err.message, true);
+            });
+    }
+
+    function saveConfig() {
+        const configEditor = document.getElementById('configEditor');
+        if (!configEditor) return;
+        
+        let config;
+        try {
+            config = JSON.parse(configEditor.value);
+        } catch (e) {
+            showStatus('✗ JSON không hợp lệ: ' + e.message, true);
+            return;
+        }
+
+        fetch('/accounts/api/config/save/', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]')?.value || ''
+            },
+            body: JSON.stringify({ config: config })
+        })
+        .then(r => r.json())
+        .then(data => {
+            if (data.success) {
+                showStatus('✓ ' + data.message);
+            } else {
+                showStatus('✗ ' + (data.error || 'Lỗi lưu config'), true);
+            }
+        })
+        .catch(err => {
+            showStatus('✗ Lỗi kết nối: ' + err.message, true);
+        });
+    }
+
+    // Init on page load and HTMX swap
+    document.addEventListener('DOMContentLoaded', initAccountsPage);
+    document.body.addEventListener('htmx:afterSwap', function(evt) {
+        if (evt.detail.target.id === 'main-content') {
+            initAccountsPage();
+        }
+    });
+
+    // Export to global scope for onclick handlers
+    window.showDeleteModal = showDeleteModal;
+    window.closeDeleteModal = closeDeleteModal;
+    window.loadConfig = loadConfig;
+    window.saveConfig = saveConfig;
+})();
+</script>
+{% csrf_token %}

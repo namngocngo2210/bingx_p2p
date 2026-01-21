@@ -1,0 +1,130 @@
+<div class="page-header" style="display: flex; justify-content: space-between; align-items: center;">
+    <div>
+        <h2 class="page-title">API Keys</h2>
+        <p class="page-subtitle">Quản lý các tài khoản kết nối sàn giao dịch</p>
+    </div>
+    <a href="{% url 'accounts:create' %}" class="btn btn-primary">
+        <i class="fas fa-plus"></i> Thêm tài khoản
+    </a>
+</div>
+
+{% if messages %}
+<div class="messages">
+    {% for message in messages %}
+    <div class="alert alert-{{ message.tags }}">{{ message }}</div>
+    {% endfor %}
+</div>
+{% endif %}
+
+<div class="card">
+    {% if accounts %}
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Tên</th>
+                <th>Sàn</th>
+                <th>API Key</th>
+                <th>Trạng thái</th>
+                <th>Ngày tạo</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for account in accounts %}
+            <tr>
+                <td><strong>{{ account.label|default:"Không tên" }}</strong></td>
+                <td>{{ account.platform.name }}</td>
+                <td><code>********</code></td>
+                <td>
+                    {% if account.is_active %}
+                    <span class="badge badge-success">Hoạt động</span>
+                    {% else %}
+                    <span class="badge badge-muted">Tắt</span>
+                    {% endif %}
+                </td>
+                <td>{{ account.created_at|date:"d/m/Y" }}</td>
+                <td class="actions">
+                    <a href="{% url 'accounts:edit' account.pk %}" class="btn-icon" title="Sửa">
+                        <i class="fas fa-edit"></i>
+                    </a>
+                    <button type="button" class="btn-icon delete-btn" title="Xóa" 
+                        data-id="{{ account.pk }}" 
+                        data-label="{{ account.label|default:'Không tên' }}" 
+                        data-platform="{{ account.platform.name }}">
+                        <i class="fas fa-trash"></i>
+                    </button>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <p style="color: #6b7280; text-align: center; padding: 2rem;">
+        Chưa có tài khoản nào. <a href="{% url 'accounts:create' %}">Thêm tài khoản mới</a>
+    </p>
+    {% endif %}
+</div>
+
+<!-- System Config Form -->
+<div class="card" style="margin-top: 2rem;">
+    <h3 style="margin-bottom: 1rem; font-size: 1rem;">Cấu hình hệ thống (Giao dịch tự động)</h3>
+    <form method="post" action="{% url 'accounts:list' %}">
+        {% csrf_token %}
+        <input type="hidden" name="save_config" value="1">
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; align-items:flex-end;">
+            <div class="form-group">
+                <label style="display:block; margin-bottom:0.5rem; font-weight:500;">URL Transaction</label>
+                <input type="text" name="url_transaction" value="{{ config_form.url_transaction.value|default:'' }}" class="form-input" placeholder="https://api.example.com/..." style="width: 100%; padding: 0.625rem; border:1px solid #d1d5db; border-radius:0.375rem;">
+            </div>
+
+            <div class="form-group">
+                <label style="display:block; margin-bottom:0.5rem; font-weight:500;">Prefix nội dung</label>
+                <input type="text" name="prefix_content" value="{{ config_form.prefix_content.value|default:'' }}" class="form-input" placeholder="VD: GD" style="width: 100%; padding: 0.625rem; border:1px solid #d1d5db; border-radius:0.375rem;">
+            </div>
+
+            <div class="form-group">
+                <label style="display:block; margin-bottom:0.5rem; font-weight:500;">Thời gian mở khóa (giây)</label>
+                <input type="number" name="unlock_delay" value="{{ config_form.unlock_delay.value|default:'60' }}" class="form-input" placeholder="60" min="0" style="width: 100%; padding: 0.625rem; border:1px solid #d1d5db; border-radius:0.375rem;">
+                <small style="display:block; margin-top:0.25rem; color:#6b7280;">Delay trước khi tự động release order</small>
+            </div>
+
+            <div class="form-group">
+                <label style="display:block; margin-bottom:0.5rem; font-weight:500;">Số tiền tối đa mở khóa (VND)</label>
+                <div style="display: flex; gap: 0.5rem;">
+                    <input type="number" name="max_unlock_amount" value="{{ config_form.max_unlock_amount.value|default:'0' }}" class="form-input" placeholder="0" min="0" style="width: 100%; padding: 0.625rem; border:1px solid #d1d5db; border-radius:0.375rem;">
+                    <button type="submit" class="btn btn-primary" style="white-space: nowrap;">
+                        <i class="fas fa-save"></i> Lưu cấu hình
+                    </button>
+                </div>
+                <small style="display:block; margin-top:0.25rem; color:#6b7280;">0 = không giới hạn số tiền</small>
+            </div>
+        </div>
+    </form>
+</div>
+
+<!-- Config JSON Editor -->
+<div class="card" style="margin-top: 2rem;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+        <h3 style="margin: 0; font-size: 1rem;">Backend Config (config.json)</h3>
+        <div style="display: flex; gap: 0.5rem;">
+            <button type="button" class="btn btn-secondary" onclick="loadConfig()">
+                <i class="fas fa-sync"></i> Tải lại
+            </button>
+            <button type="button" class="btn btn-primary" onclick="saveConfig()">
+                <i class="fas fa-save"></i> Lưu config
+            </button>
+        </div>
+    </div>
+    <div id="configStatus" style="margin-bottom: 0.5rem;"></div>
+    <textarea id="configEditor" 
+        style="width: 100%; min-height: 400px; font-family: monospace; font-size: 0.875rem; padding: 1rem; border: 1px solid #d1d5db; border-radius: 0.375rem; background: #f9fafb; resize: vertical;"
+        placeholder="Đang tải config..."></textarea>
+    <small style="display:block; margin-top:0.5rem; color:#6b7280;">
+        <i class="fas fa-info-circle"></i> Config này dùng cho backend Golang. Sau khi lưu, cần restart backend để áp dụng.
+    </small>
+</div>
+
+{% include 'accounts/_styles.html' %}
+{% include 'accounts/_scripts.html' %}
+{% include 'accounts/_modal.html' %}

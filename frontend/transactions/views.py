@@ -33,5 +33,10 @@ def transaction_list(request):
         'selected_type': selected_type,
         'search_query': search_query,
     }
+    
+    # HTMX request -> return partial template only
+    if request.headers.get('HX-Request'):
+        return render(request, 'transactions/_content.html', context)
+    
     return render(request, 'transactions/list.html', context)
 
