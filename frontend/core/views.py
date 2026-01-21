@@ -177,8 +177,7 @@ def dashboard_api(request):
     buy_avg_price = kpi['buy_volume'] / kpi['buy_usdt'] if kpi['buy_usdt'] > 0 else 0
     sell_avg_price = kpi['sell_volume'] / kpi['sell_usdt'] if kpi['sell_usdt'] > 0 else 0
     
-    return JsonResponse({
-        'success': True,
+    context = {
         'buy': {
             'total': kpi['buy_total'],
             'done': kpi['buy_done'],
@@ -192,5 +191,17 @@ def dashboard_api(request):
             'cancel': kpi['sell_cancel'],
             'usdt': round(kpi['sell_usdt'], 2),
             'avg_price': round(sell_avg_price, 0),
-        }
+        },
+        'total_usdt': round(kpi['buy_usdt'] + kpi['sell_usdt'], 2),
+        'price_diff': round(sell_avg_price - buy_avg_price, 0),
+    }
+    
+    # HTMX request -> return HTML partial
+    if request.headers.get('HX-Request'):
+        return render(request, 'dashboard/_stats.html', context)
+    
+    # Regular API call -> return JSON
+    return JsonResponse({
+        'success': True,
+        **context
     })
