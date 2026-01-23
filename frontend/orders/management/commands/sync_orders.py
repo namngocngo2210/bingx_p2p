@@ -253,6 +253,8 @@ class Command(BaseCommand):
         import unicodedata
         if not text:
             return ''
+        # Xử lý riêng ký tự Đ/đ (không phải dấu combining)
+        text = text.replace('Đ', 'D').replace('đ', 'd')
         # Normalize unicode và bỏ dấu
         nfkd = unicodedata.normalize('NFD', text)
         result = ''.join(c for c in nfkd if not unicodedata.combining(c))

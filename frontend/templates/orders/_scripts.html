@@ -113,7 +113,8 @@
                     memo = `${buyerName} ${shortOrderNo}`.trim().toUpperCase();
                     if (paymentInfo.bankCode && paymentInfo.accountNo) {
                         const standardBankCode = getBankCode(paymentInfo.bankCode);
-                        qrUrl = `https://img.vietqr.io/image/${encodeURIComponent(standardBankCode)}-${paymentInfo.accountNo}-qr_only.png?amount=${parseInt(o.amount)}&addInfo=${encodeURIComponent(memo)}&accountName=${encodeURIComponent(paymentInfo.accountName || '')}`;
+                        const accountNo = (paymentInfo.accountNo || '').replace(/\s/g, ''); // Loại bỏ tất cả khoảng trắng
+                        qrUrl = `https://img.vietqr.io/image/${encodeURIComponent(standardBankCode)}-${accountNo}-qr_only.png?amount=${parseInt(o.amount)}&addInfo=${encodeURIComponent(memo)}&accountName=${encodeURIComponent(paymentInfo.accountName || '')}`;
                     }
                 }
 
@@ -122,7 +123,7 @@
                     <table style="width: 100%; border-collapse: collapse;">
                         ${o.status == 1 && o.remainingExpirySeconds > 0 ? `<tr><td style="padding: 0.5rem 0; color: #6b7280; width: 100px;">⏱ Còn lại:</td><td style="padding: 0.5rem 0; text-align: right;"><span class="countdown-timer" data-seconds="${o.remainingExpirySeconds}">${formatCountdown(o.remainingExpirySeconds)}</span></td></tr>` : ''}
                         ${paymentInfo.bankName ? `<tr><td style="padding: 0.5rem 0; color: #6b7280;">Ngân hàng:</td><td style="padding: 0.5rem 0; text-align: right;"><strong>${paymentInfo.bankName}</strong></td></tr>` : ''}
-                        ${paymentInfo.accountNo ? `<tr><td style="padding: 0.5rem 0; color: #6b7280;">Số TK:</td><td style="padding: 0.5rem 0; text-align: right;"><code onclick="copyText('${paymentInfo.accountNo}')" style="cursor:pointer;">${paymentInfo.accountNo} <i class="fas fa-copy"></i></code></td></tr>` : ''}
+                        ${paymentInfo.accountNo ? `<tr><td style="padding: 0.5rem 0; color: #6b7280;">Số TK:</td><td style="padding: 0.5rem 0; text-align: right;"><code onclick="copyText('${paymentInfo.accountNo.replace(/\\s/g, '')}')" style="cursor:pointer;">${paymentInfo.accountNo.replace(/\s/g, '')} <i class="fas fa-copy"></i></code></td></tr>` : ''}
                         ${paymentInfo.accountName ? `<tr><td style="padding: 0.5rem 0; color: #6b7280;">Chủ TK:</td><td style="padding: 0.5rem 0; text-align: right;"><strong>${paymentInfo.accountName}</strong></td></tr>` : ''}
                         <tr><td style="padding: 0.5rem 0; color: #6b7280;">Số tiền:</td><td style="padding: 0.5rem 0; text-align: right;"><strong onclick="copyText('${parseInt(o.amount)}')" style="cursor:pointer;">${parseInt(o.amount).toLocaleString()} ${o.fiatUnit} <i class="fas fa-copy"></i></strong></td></tr>
                         <tr><td style="padding: 0.5rem 0; color: #6b7280;">Nội dung:</td><td style="padding: 0.5rem 0; text-align: right;"><code onclick="copyText('${memo}')" style="cursor:pointer;">${memo} <i class="fas fa-copy"></i></code></td></tr>
