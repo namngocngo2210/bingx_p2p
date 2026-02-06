@@ -57,9 +57,8 @@ export default function EditAdModal({ isOpen, onClose, adId, onSuccess }) {
             let currentIDs = [];
             if (data.payment_methods && data.payment_methods.length > 0) {
                 // data.payment_methods is list of integers or strings (User Payment Method IDs)
-                // Force String conversion for safe comparison
-                const firstMethodId = String(data.payment_methods[0]);
-                currentIDs = [firstMethodId];
+                // Map all of them to strings for multi-selection
+                currentIDs = data.payment_methods.map(id => String(id));
                 setSelectedMethods(currentIDs);
             } else {
                 setSelectedMethods([]);
@@ -159,6 +158,7 @@ export default function EditAdModal({ isOpen, onClose, adId, onSuccess }) {
                                     <thead className="bg-light sticky-top" style={{ position: 'sticky', top: 0, zIndex: 1, backgroundColor: '#f8f9fa' }}>
                                         <tr>
                                             <th style={{ width: '50px', textAlign: 'center' }}>#</th>
+                                            <th style={{ width: '100px' }}>ID</th>
                                             <th>Ngân hàng</th>
                                             <th>Chi tiết tài khoản</th>
                                         </tr>
@@ -170,7 +170,7 @@ export default function EditAdModal({ isOpen, onClose, adId, onSuccess }) {
                                             return (
                                                 <tr
                                                     key={id}
-                                                    onClick={() => setSelectedMethods([id])}
+                                                    onClick={() => handleMethodToggle(id)}
                                                     style={{
                                                         cursor: 'pointer',
                                                         backgroundColor: isSelected ? '#e6f7ff' : 'inherit'
@@ -178,12 +178,15 @@ export default function EditAdModal({ isOpen, onClose, adId, onSuccess }) {
                                                 >
                                                     <td className="text-center align-middle">
                                                         <input
-                                                            type="radio"
+                                                            type="checkbox"
                                                             name="paymentMethod"
                                                             checked={isSelected}
                                                             readOnly
                                                             style={{ cursor: 'pointer' }}
                                                         />
+                                                    </td>
+                                                    <td className="align-middle text-muted">
+                                                        <small>#{method.id || id}</small>
                                                     </td>
                                                     <td className="align-middle">
                                                         <strong>{method.name}</strong>
