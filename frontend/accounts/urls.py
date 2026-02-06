@@ -1,4 +1,5 @@
 from django.urls import path
+from django.urls import path
 from . import views
 
 app_name = 'accounts'
@@ -11,4 +12,5 @@ urlpatterns = [
     # Config JSON API
     path('api/config/', views.get_config_api, name='get_config'),
     path('api/config/save/', views.save_config_api, name='save_config'),
+    
 ]

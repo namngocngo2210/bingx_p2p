@@ -1,0 +1,24 @@
+.main-content {
+    margin-left: 240px;
+    margin-top: 60px;
+    padding: 1.5rem;
+    min-height: calc(100vh - 60px);
+    background: #f9fafb;
+}
+
+.loading {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    font-size: 1.25rem;
+    color: #6b7280;
+}
+
+/* Mobile */
+@media screen and (max-width: 768px) {
+    .main-content {
+        margin-left: 0;
+        padding: 1rem;
+    }
+}

@@ -24,6 +24,8 @@ wheels/
 .venv/
 venv/
 ENV/
+frontend/.venv/
+frontend/venv/
 
 # Django
 *.log
@@ -53,3 +55,14 @@ Thumbs.db
 # Secrets
 *.pem
 *.key
+
+# Frontend (React/Node)
+node_modules/
+frontend-react/node_modules/
+frontend-react/dist/
+frontend-react/build/
+frontend-react/.env.local
+frontend-react/npm-debug.log*
+frontend-react/yarn-debug.log*
+frontend-react/yarn-error.log*
+P2P Business OpenAPI Document 20240925 (1).pdf
