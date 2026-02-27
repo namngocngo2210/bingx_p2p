@@ -55,6 +55,7 @@ Thumbs.db
 # Secrets
 *.pem
 *.key
+backend/config.json
 
 # Frontend (React/Node)
 node_modules/
