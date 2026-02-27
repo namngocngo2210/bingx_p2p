@@ -17,6 +17,8 @@ def order_list(request):
     selected_account_id = request.GET.get('account', '')
     # Mặc định status = 1 (Đang xử lý)
     selected_status = request.GET.get('status', '1')
+    if selected_status == '4':
+        selected_status = ''
     search_query = request.GET.get('search', '').strip()
     
     # Thêm is_selected cho template
@@ -24,7 +26,11 @@ def order_list(request):
         acc.is_selected = str(acc.id) == selected_account_id
     
     # Status choices với is_selected
-    status_choices = [(val, label, str(val) == selected_status) for val, label in Order.STATUS_CHOICES]
+    status_choices = [
+        (val, label, str(val) == selected_status)
+        for val, label in Order.STATUS_CHOICES
+        if val != 4
+    ]
     
     # Query orders
     orders = Order.objects.select_related('account', 'account__platform')
@@ -33,8 +39,8 @@ def order_list(request):
     user_account_ids = [acc.id for acc in accounts]
     orders = orders.filter(account_id__in=user_account_ids)
     
-    # Chỉ hiển thị lệnh MUA (trade_type=1)
-    orders = orders.filter(trade_type=1)
+    # Chỉ hiển thị lệnh MUA (trade_type=1) và ẩn lệnh đã thanh toán (status=4)
+    orders = orders.filter(trade_type=1).exclude(status=4)
     
     # Filter theo account cụ thể
     if selected_account_id:
@@ -104,12 +110,14 @@ def order_list_api(request):
     
     selected_account_id = request.GET.get('account', '')
     selected_status = request.GET.get('status', '')
+    if selected_status == '4':
+        selected_status = ''
     
     orders = Order.objects.select_related('account', 'account__platform')
     orders = orders.filter(account_id__in=user_account_ids)
     
-    # Chỉ hiển thị lệnh MUA (trade_type=1)
-    orders = orders.filter(trade_type=1)
+    # Chỉ hiển thị lệnh MUA (trade_type=1) và ẩn lệnh đã thanh toán (status=4)
+    orders = orders.filter(trade_type=1).exclude(status=4)
     
     if selected_account_id:
         orders = orders.filter(account_id=selected_account_id)

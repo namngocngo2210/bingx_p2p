@@ -96,6 +96,7 @@ class AdvertisementViewSet(viewsets.ModelViewSet):
             api_key = decrypt_value(ad.account.api_key)
             secret_key = decrypt_value(ad.account.secret_key)
             client = BingXClient(api_key, secret_key)
+            ad_detail = client.get_ad_detail(ad.advert_no) or {}
             
             # Map frontend fields to BingX params
             # Frontend sends: { price, totalNumber, minAmount, maxAmount, paymentMethods: [ids], ... }
@@ -122,19 +123,47 @@ class AdvertisementViewSet(viewsets.ModelViewSet):
             if 'auto_reply_msg' in data: params['autoReplyMsg'] = data['auto_reply_msg']
             if 'payment_time_limit' in data: params['paymentTimeLimit'] = data['payment_time_limit']
             
-            # Missing fields as per user request
-            params['hidePaymentInfo'] = 1
-            # User example shows userMatchConditions as stringified JSON of conditions
-            # If we don't have this data from frontend, send empty list string or default?
-            # User example: "userMatchConditions": "[{\"conditionName\":\"registryDays\",\"conditionValue\":\"1\"}]"
-            # It seems mandatory or critical. Let's send an empty array string if no data, or the example one?
-            # Safest is probably empty array or not sending if optional. 
-            # But user said "add missing fields".
-            # Let's try empty array string first or maybe just omit if it breaks? 
-            # User instruction was explicit: "hãy xem các field còn thiếu và thêm vào".
-            # I will value "[]" or maybe the default from example if I want to be safe? 
-            # Let's use "[]" as a safe neutral value for "no conditions".
-            params['userMatchConditions'] = "[]"
+            # Match BingX doc fields and avoid unintended behavior changes:
+            # - hidePaymentInfo: set 0 (off)
+            # - userMatchConditions: keep current conditions then enforce:
+            #   + disable security verification (remove isBindPhone)
+            #   + enable partner prerequisite (keep/add isTradeSpotOrStdContract)
+            hide_payment_info = data.get('hide_payment_info', 0)
+            params['hidePaymentInfo'] = int(hide_payment_info)
+
+            if 'user_match_conditions' in data:
+                raw_conditions = data.get('user_match_conditions') or []
+            else:
+                raw_conditions = ad_detail.get('user_match_conditions') or []
+
+            if isinstance(raw_conditions, str):
+                try:
+                    raw_conditions = json.loads(raw_conditions)
+                except Exception:
+                    raw_conditions = []
+
+            normalized = []
+            seen = set()
+            for item in raw_conditions if isinstance(raw_conditions, list) else []:
+                if not isinstance(item, dict):
+                    continue
+                name = item.get('conditionName')
+                if not name:
+                    continue
+                if name == 'isBindPhone':
+                    continue
+                if name in seen:
+                    continue
+                seen.add(name)
+                condition = {'conditionName': name}
+                if 'conditionValue' in item and item.get('conditionValue') not in [None, '']:
+                    condition['conditionValue'] = str(item.get('conditionValue'))
+                normalized.append(condition)
+
+            if 'isTradeSpotOrStdContract' not in seen:
+                normalized.append({'conditionName': 'isTradeSpotOrStdContract'})
+
+            params['userMatchConditions'] = json.dumps(normalized, separators=(',', ':'))
             
             # Restore totalNumber
             if 'total_number' in data:
@@ -143,17 +172,6 @@ class AdvertisementViewSet(viewsets.ModelViewSet):
                  # If it was failing before with 0, maybe it was due to other errors.
                  params['totalNumber'] = str(val)
 
-            
-            # Since BingXClient signature calculation uses str(val), and str([1, 2]) has spaces,
-            # but JSON might not. BingX API usually requires signature on the EXACT string sent?
-            # Or sorted keys?
-            # If we send JSON body, the signature typically covers the parameters.
-            # If I send list as param, signature mismatch is highly likely if I don't handle it.
-            # I should update BingXClient one more time to handle lists (json.dumps).
-            
-            # However, since I can't update BingXClient in THIS tool call (one file per call + view update),
-            # I will assume I fix BingXClient signature logic in NEXT step or assume previous step was enough (it wasn't).
-            # I will pass list here.
             
             resp = client.modify_ad(params)
             

@@ -10,7 +10,6 @@ const STATUS_OPTIONS = [
     { value: '1', label: 'Đang xử lý' },
     { value: '2', label: 'Người dùng hủy' },
     { value: '3', label: 'Hết thời gian' },
-    { value: '4', label: 'Đã thanh toán' },
     { value: '5', label: 'Hoàn thành' },
     { value: '6', label: 'Khiếu nại' },
 ];
@@ -66,6 +65,10 @@ const getBankCode = (bankName) => {
     return bankName;
 };
 
+const BANK_CODE_OPTIONS = Array.from(
+    new Set(Object.values(BANK_MAP).map((item) => item.standardName))
+).sort();
+
 
 const CountdownTimer = ({ seconds }) => {
     const [timeLeft, setTimeLeft] = useState(seconds);
@@ -103,6 +106,7 @@ export default function OrderList() {
     const [selectedOrder, setSelectedOrder] = useState(null);
     const [modalOpen, setModalOpen] = useState(false);
     const [lastUpdate, setLastUpdate] = useState(null);
+    const [manualQrBankCode, setManualQrBankCode] = useState('');
 
 
     useEffect(() => {
@@ -117,7 +121,8 @@ export default function OrderList() {
             if (filters.search) params.search = filters.search;
 
             const response = await ordersApi.getAll(params);
-            setOrders(response.data.results || response.data || []);
+            const rawOrders = response.data.results || response.data || [];
+            setOrders(rawOrders.filter((item) => Number(item.status) !== 4));
         } catch (error) {
             console.error('Error fetching orders:', error);
         } finally {
@@ -172,8 +177,7 @@ export default function OrderList() {
         }
     };
 
-    const handleConfirmOrder = async (orderNo, message = 'Bạn có chắc muốn xác nhận release lệnh này?') => {
-        if (!confirm(message)) return;
+    const handleConfirmOrder = async (orderNo) => {
         try {
             await ordersApi.confirm(orderNo);
             toast.success('Thao tác thành công!');
@@ -190,22 +194,33 @@ export default function OrderList() {
         });
     };
 
-    const getQrUrl = (order) => {
+    const getQrUrl = (order, bankCodeOverride = '') => {
         if (order.trade_type !== 1 || !order.payment_info) return '';
         const { payment_info, amount_fiat, exchange_order_id, buyer_real_name, buyer_nickname } = order;
         const { bankName, accountNo, accountName, bankCode } = payment_info;
 
-        if (bankCode && accountNo) {
-            const standardBankCode = getBankCode(bankCode);
+        const resolvedBankCode = bankCodeOverride || getBankCode(bankCode || bankName || '');
+        if (resolvedBankCode && accountNo) {
             const cleanAccountNo = accountNo.replace(/\s/g, '');
             const shortOrderNo = exchange_order_id.toString().slice(-6);
             const buyerName = buyer_real_name || buyer_nickname || '';
             const memo = `${buyerName} ${shortOrderNo}`.trim().toUpperCase();
 
-            return `https://img.vietqr.io/image/${encodeURIComponent(standardBankCode)}-${cleanAccountNo}-qr_only.png?amount=${parseInt(amount_fiat)}&addInfo=${encodeURIComponent(memo)}&accountName=${encodeURIComponent(accountName || '')}`;
+            return `https://img.vietqr.io/image/${encodeURIComponent(resolvedBankCode)}-${cleanAccountNo}-qr_only.png?amount=${parseInt(amount_fiat)}&addInfo=${encodeURIComponent(memo)}&accountName=${encodeURIComponent(accountName || '')}`;
         }
         return '';
     };
+
+    useEffect(() => {
+        if (!selectedOrder) {
+            setManualQrBankCode('');
+            return;
+        }
+        const autoCode = getBankCode(
+            selectedOrder.payment_info?.bankCode || selectedOrder.payment_info?.bankName || ''
+        );
+        setManualQrBankCode(autoCode || '');
+    }, [selectedOrder]);
 
     return (
         <div className="orders-page">
@@ -378,10 +393,28 @@ export default function OrderList() {
                             <div className="payment-info">
                                 <h4>Thông tin thanh toán</h4>
 
-                                {selectedOrder.trade_type === 1 && getQrUrl(selectedOrder) && (
+                                {selectedOrder.trade_type === 1 && (
+                                    <div className="detail-row">
+                                        <span>Ngân hàng QR:</span>
+                                        <select
+                                            value={manualQrBankCode}
+                                            onChange={(e) => setManualQrBankCode(e.target.value)}
+                                            style={{ minWidth: '140px' }}
+                                        >
+                                            <option value="">Tự động</option>
+                                            {BANK_CODE_OPTIONS.map((code) => (
+                                                <option key={code} value={code}>
+                                                    {code}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                )}
+
+                                {selectedOrder.trade_type === 1 && getQrUrl(selectedOrder, manualQrBankCode) && (
                                     <div style={{ textAlign: 'center', margin: '0.5rem 0 1rem' }}>
                                         <img
-                                            src={getQrUrl(selectedOrder)}
+                                            src={getQrUrl(selectedOrder, manualQrBankCode)}
                                             alt="QR Code"
                                             style={{ width: '100%', maxWidth: '300px', borderRadius: '8px' }}
                                         />
@@ -413,7 +446,7 @@ export default function OrderList() {
                             <button
                                 className="btn btn-info"
                                 style={{ marginTop: '1rem', width: '100%' }}
-                                onClick={() => handleConfirmOrder(selectedOrder.exchange_order_id, 'Bạn có chắc chắn đã chuyển khoản thành công?')}
+                                onClick={() => handleConfirmOrder(selectedOrder.exchange_order_id)}
                             >
                                 Hoàn thành
                             </button>

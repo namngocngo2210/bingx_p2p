@@ -94,6 +94,8 @@ class BingXClient:
                             'payment_time_limit': ad.get('paymentTimeLimit'),
                             'terms_desc': ad.get('termsDesc'),
                             'auto_reply_msg': ad.get('autoReplyMsg'),
+                            'hide_payment_info': ad.get('hidePaymentInfo'),
+                            'user_match_conditions': ad.get('userMatchConditions', []),
                         }
                 
                 # Check if we should continue
@@ -176,4 +178,3 @@ class BingXClient:
         except Exception as e:
             print(f"Error modifying ad: {e}")
             return {"code": -1, "msg": str(e)}
-

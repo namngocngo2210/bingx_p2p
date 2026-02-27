@@ -25,7 +25,7 @@ class OrderViewSet(viewsets.ReadOnlyModelViewSet):
         queryset = Order.objects.filter(
             account_id__in=user_account_ids,
             trade_type=1  # Only BUY orders
-        ).select_related('account', 'account__platform')
+        ).exclude(status=4).select_related('account', 'account__platform')
         
         # Filter by account
         account_id = self.request.query_params.get('account')
@@ -34,6 +34,8 @@ class OrderViewSet(viewsets.ReadOnlyModelViewSet):
         
         # Filter by status (default: 1 = Processing)
         order_status = self.request.query_params.get('status', '1')
+        if order_status == '4':
+            order_status = ''
         if order_status:
             queryset = queryset.filter(status=order_status)
         

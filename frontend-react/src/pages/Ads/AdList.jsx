@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { adsApi, accountsApi } from '../../api';
@@ -43,7 +43,7 @@ export default function AdList() {
         setPageTitle('Quản lý quảng cáo');
     }, [setPageTitle]);
 
-    const fetchAds = async () => {
+    const fetchAds = useCallback(async () => {
         try {
             const params = filter.account ? { account: filter.account } : {};
             const response = await adsApi.getAll(params);
@@ -53,7 +53,7 @@ export default function AdList() {
         } finally {
             setLoading(false);
         }
-    };
+    }, [filter]);
 
     const fetchAccounts = async () => {
         try {
@@ -70,7 +70,14 @@ export default function AdList() {
 
     useEffect(() => {
         fetchAds();
-    }, [filter]);
+    }, [fetchAds]);
+
+    useEffect(() => {
+        const interval = setInterval(() => {
+            fetchAds();
+        }, 5000);
+        return () => clearInterval(interval);
+    }, [fetchAds]);
 
     const handleToggleStatus = async (id) => {
         try {
